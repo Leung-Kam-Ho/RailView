@@ -24,9 +24,10 @@ import { WheelButton } from '@/components/ui/WheelButton';
 
 const LIMIT_WARNING = 34.0;
 const LIMIT_CRITICAL = 35.0;
+const MODEL_COLORS = ['#2563eb', '#dc2626', '#9333ea', '#0891b2', '#ca8a04', '#db2777', '#16a34a', '#ea580c'];
 
 export const TrainDetail = (props: any) => {
-    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload } = props;
+    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, modelComparisonMode, setModelComparisonMode, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload } = props;
 
     const [showMinMax, setShowMinMax] = useState(false);
     const [showStd, setShowStd] = useState(true);
@@ -149,8 +150,19 @@ export const TrainDetail = (props: any) => {
                                                <TabsTrigger value="detail">Detail</TabsTrigger>
                                            </TabsList>
                                        </Tabs>
-                                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                                            <div className="flex items-center space-x-2 rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800 sm:px-3">
+                                         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                                            <label className="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-xs font-medium text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200 sm:px-3">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={modelComparisonMode}
+                                                    disabled={modelNames.length === 0}
+                                                    onChange={(event) => setModelComparisonMode(event.target.checked)}
+                                                    className="h-4 w-4 cursor-pointer rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500 disabled:cursor-wait"
+                                                />
+                                                <span>Compare models</span>
+                                            </label>
+                                            {!modelComparisonMode && <>
+                                             <div className="flex items-center space-x-2 rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800 sm:px-3">
                                                <input 
                                                    type="checkbox" 
                                                    id="showMinMax" 
@@ -192,6 +204,7 @@ export const TrainDetail = (props: any) => {
                                                 </DropdownMenuRadioGroup>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
+                                            </>}
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
                                                 <button
