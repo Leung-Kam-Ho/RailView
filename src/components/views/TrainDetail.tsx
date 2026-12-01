@@ -31,6 +31,10 @@ export const TrainDetail = (props: any) => {
 
     const [showMinMax, setShowMinMax] = useState(false);
     const [showStd, setShowStd] = useState(true);
+    const getModelColor = (modelName: string) => {
+        const index = modelNames.indexOf(modelName);
+        return MODEL_COLORS[(index >= 0 ? index : 0) % MODEL_COLORS.length];
+    };
 
         if (!selectedTrainData) return null;
 
@@ -233,14 +237,25 @@ export const TrainDetail = (props: any) => {
                                     </div>
                                    </div>
 
-                                       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] sm:gap-4 sm:text-xs xl:justify-end">
-                                          <div className="flex items-center gap-1 md:gap-2 min-w-0">
+                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] sm:gap-4 sm:text-xs xl:justify-end">
+                                          {modelComparisonMode ? <>
+                                            {modelNames.map((modelName: string) => (
+                                                <div key={modelName} className="flex min-w-0 items-center gap-1.5">
+                                                    <span className="h-2 w-3 shrink-0 rounded-full" style={{ backgroundColor: getModelColor(modelName) }} />
+                                                    <span className="max-w-40 truncate text-slate-600 dark:text-slate-300">{modelName}</span>
+                                                </div>
+                                            ))}
+                                            <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+                                                <span className="h-0.5 w-3 shrink-0 bg-green-500" /> Actual SH
+                                            </div>
+                                          </> : <>
+                                           <div className="flex items-center gap-1 md:gap-2 min-w-0">
                                               <div className="w-2 h-2 md:w-3 md:h-3 bg-slate-200 dark:bg-slate-700 rounded border border-slate-300 dark:border-slate-600 flex-shrink-0"></div>
                                               <span className="text-slate-500 dark:text-slate-400 truncate">
                                                  <span>Healthy (&lt;{LIMIT_WARNING}mm)</span>
                                               </span>
                                           </div>
-                                          <div className="flex items-center gap-1 md:gap-2 min-w-0">
+                                           <div className="flex items-center gap-1 md:gap-2 min-w-0">
                                               <div className="w-2 h-2 md:w-3 md:h-3 bg-amber-100 dark:bg-amber-950 rounded border border-amber-500 dark:border-amber-700 flex-shrink-0"></div>
                                               <span className="text-slate-500 dark:text-slate-400 truncate">
                                                  <span>Warning (&gt;{LIMIT_WARNING}mm)</span>
@@ -251,8 +266,9 @@ export const TrainDetail = (props: any) => {
                                               <span className="text-slate-500 dark:text-slate-400 truncate">
                                                  <span>Critical (&gt;{LIMIT_CRITICAL}mm)</span>
                                               </span>
-                                          </div>
-                                      </div>
+                                           </div>
+                                          </>}
+                                       </div>
 
                               </div>
 
