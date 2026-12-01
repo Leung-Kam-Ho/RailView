@@ -339,7 +339,7 @@ export const TrainDetail = (props: any) => {
                                                                      axisLine={{ stroke: 'hsl(var(--muted-foreground))' }}
                                                                      width={20}
                                                                  />
-                                                                 {showStd && <YAxis
+                                                                  {showStd && !modelComparisonMode && <YAxis
                                                                      yAxisId="std"
                                                                      orientation="right"
                                                                      domain={[0, 2]}
@@ -362,17 +362,29 @@ export const TrainDetail = (props: any) => {
                                                               />
                                                               <ReferenceLine y={LIMIT_CRITICAL} stroke="#e11d48" strokeDasharray="2 2" />
                                                               <ReferenceLine y={LIMIT_WARNING} stroke="#f59e0b" strokeDasharray="2 2" />
-                                                               <Line
-                                                                   type="monotone"
-                                                                   dataKey="valMean"
-                                                                   stroke="#f97316"
+                                                                {modelComparisonMode ? modelNames.map((modelName: string) => (
+                                                                    <Line
+                                                                        key={modelName}
+                                                                        type="monotone"
+                                                                        dataKey={(entry: any) => entry.modelMeans?.[modelName]}
+                                                                        stroke={getModelColor(modelName)}
+                                                                        strokeWidth={1.5}
+                                                                        dot={false}
+                                                                        name={modelName}
+                                                                        animationDuration={0}
+                                                                        connectNulls={true}
+                                                                    />
+                                                                )) : <Line
+                                                                    type="monotone"
+                                                                    dataKey="valMean"
+                                                                    stroke="#f97316"
                                                                    strokeWidth={1}
                                                                    dot={false}
                                                                    name="Mean"
-                                                                   animationDuration={0}
-                                                                   connectNulls={true}
-                                                               />
-                                                               {showMinMax && <Line
+                                                                    animationDuration={0}
+                                                                    connectNulls={true}
+                                                                />}
+                                                                {!modelComparisonMode && showMinMax && <Line
                                                                    type="monotone"
                                                                    dataKey="valMin"
                                                                    stroke="#3b82f6"
@@ -382,7 +394,7 @@ export const TrainDetail = (props: any) => {
                                                                    animationDuration={0}
                                                                    connectNulls={true}
                                                                />}
-                                                               {showMinMax && <Line
+                                                                {!modelComparisonMode && showMinMax && <Line
                                                                    type="monotone"
                                                                    dataKey="valMax"
                                                                    stroke="#ef4444"
@@ -402,7 +414,7 @@ export const TrainDetail = (props: any) => {
                                                                       animationDuration={0}
                                                                       connectNulls={false}
                                                                   />
-                                                                 {showStd && <Bar
+                                                                  {showStd && !modelComparisonMode && <Bar
                                                                      dataKey="valStd"
                                                                      yAxisId="std"
                                                                      name="Std Dev"
@@ -484,7 +496,7 @@ export const TrainDetail = (props: any) => {
                                                       tickLine={{ stroke: 'hsl(var(--muted-foreground))' }}
                                                       axisLine={{ stroke: 'hsl(var(--muted-foreground))' }}
                                                   />
-                                                  {showStd && <YAxis
+                                                   {showStd && !modelComparisonMode && <YAxis
                                                       yAxisId="std"
                                                       orientation="right"
                                                       domain={[0, 2]}
@@ -511,8 +523,19 @@ export const TrainDetail = (props: any) => {
                                                   <ReferenceLine y={LIMIT_WARNING} stroke="#f59e0b" strokeDasharray="4 4" />
                                                   <ReferenceLine x={new Date().toISOString().split('T')[0]} stroke="#3b82f6" strokeDasharray="2 2" label={{ position: 'top', value: 'Today', fill: '#3b82f6', fontSize: 10 }} />
 
-                                                    {/* Mean line */}
-                                                     <Line
+                                                     {modelComparisonMode ? modelNames.map((modelName: string) => (
+                                                         <Line
+                                                             key={modelName}
+                                                             type="monotone"
+                                                             dataKey={(entry: any) => entry.modelMeans?.[modelName]}
+                                                             stroke={getModelColor(modelName)}
+                                                             strokeWidth={2}
+                                                             dot={false}
+                                                             name={modelName}
+                                                             animationDuration={0}
+                                                             connectNulls={true}
+                                                         />
+                                                     )) : <Line
                                                          type="monotone"
                                                          dataKey="valMean"
                                                          stroke="#f97316" // orange
@@ -521,10 +544,10 @@ export const TrainDetail = (props: any) => {
                                                          name="Mean"
                                                          animationDuration={0}
                                                          connectNulls={true}
-                                                     />
+                                                     />}
 
                                                     {/* Min line */}
-                                                    {showMinMax && <Line
+                                                     {!modelComparisonMode && showMinMax && <Line
                                                         type="monotone"
                                                         dataKey="valMin"
                                                         stroke="#3b82f6" // blue
@@ -536,7 +559,7 @@ export const TrainDetail = (props: any) => {
                                                     />}
 
                                                     {/* Max line */}
-                                                    {showMinMax && <Line
+                                                     {!modelComparisonMode && showMinMax && <Line
                                                         type="monotone"
                                                         dataKey="valMax"
                                                         stroke="#ef4444" // red
@@ -559,7 +582,7 @@ export const TrainDetail = (props: any) => {
                                                         connectNulls={false}
                                                     />
 
-                                                    {showStd && <Bar
+                                                     {showStd && !modelComparisonMode && <Bar
                                                         dataKey="valStd"
                                                         yAxisId="std"
                                                         name="Std Dev"
