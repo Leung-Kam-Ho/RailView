@@ -30,6 +30,7 @@ export interface WheelTrendPoint {
     valMax: number | null;
     valStd: number | null;
     actual: number | null;
+    modelMeans?: Record<string, number>;
 }
 
 export type FilteredCoach = Coach & { trainId: string; trainStatus: 'healthy' | 'warning' | 'critical' };

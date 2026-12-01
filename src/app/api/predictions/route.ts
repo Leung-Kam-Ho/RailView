@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
   const date = searchParams.get('date');
   const modelNamesOnly = searchParams.get('model_names') === 'true';
   const excludedModel = searchParams.get('exclude_model');
+  const compareModels = searchParams.get('compare_models') === 'true';
 
   try {
     const db = await getDatabase();
@@ -52,10 +53,16 @@ export async function GET(request: NextRequest) {
         });
       }
 
+      if (compareModels) {
+        pipeline.push({ $match: { ModelName: { $type: 'string' } } });
+      }
+
       pipeline = pipeline.concat([
         {
           $group: {
-            _id: '$dateOnly',
+            _id: compareModels
+              ? { dateOnly: '$dateOnly', modelName: '$ModelName' }
+              : '$dateOnly',
             mean: { $avg: '$Prediction' },
             min: { $min: '$Prediction' },
             max: { $max: '$Prediction' },
@@ -63,10 +70,11 @@ export async function GET(request: NextRequest) {
             count: { $sum: 1 }
           }
         },
-        { $sort: { '_id': 1 } },
+        { $sort: compareModels ? { '_id.dateOnly': 1, '_id.modelName': 1 } : { '_id': 1 } },
         {
           $project: {
-            date: '$_id',
+            date: compareModels ? '$_id.dateOnly' : '$_id',
+            ...(compareModels ? { modelName: '$_id.modelName' } : {}),
             mean: 1,
             min: 1,
             max: 1,
