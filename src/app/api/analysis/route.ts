@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 import { KNOWN_MODEL_NAMES } from '@/lib/model-names';
 
-const START_DATE = new Date('2024-08-01T00:00:00.000Z');
+const DEFAULT_START_DATE = '2024-08-01';
 const WARNING_THRESHOLD = 34;
 const MATCH_TOLERANCE = 0.5;
 
@@ -77,6 +77,16 @@ const normalizeDailyAggregate = (row: DailyAggregate): NormalizedDailyAggregate 
 export async function GET(request: NextRequest) {
   try {
     const excludedModel = request.nextUrl.searchParams.get('exclude_model');
+    const requestedStartDate = request.nextUrl.searchParams.get('start_date') || DEFAULT_START_DATE;
+    const analysisStartDate = new Date(`${requestedStartDate}T00:00:00.000Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(requestedStartDate) ||
+      Number.isNaN(analysisStartDate.getTime()) ||
+      analysisStartDate.toISOString().slice(0, 10) !== requestedStartDate
+    ) {
+      return NextResponse.json({ error: 'Invalid start date' }, { status: 400 });
+    }
+
     const db = await getDatabase();
     const predictions = db.collection(process.env.MONGODB_PREDICTIONS_COLLECTION || 'Prediction');
     const measurements = db.collection(process.env.MONGODB_MEASUREMENTS_COLLECTION || 'MeasurementRecords');
@@ -100,7 +110,7 @@ export async function GET(request: NextRequest) {
           }
         }
       },
-      { $match: { parsedDatetime: { $gte: START_DATE, $lte: endDate } } },
+      { $match: { parsedDatetime: { $gte: analysisStartDate, $lte: endDate } } },
       {
         $addFields: {
           dateOnly: { $dateToString: { format: '%Y-%m-%d', date: '$parsedDatetime' } }
@@ -132,7 +142,7 @@ export async function GET(request: NextRequest) {
             parsedSH: { $convert: { input: '$SH', to: 'double', onError: null, onNull: null } }
           }
         },
-        { $match: { parsedDatetime: { $gte: START_DATE, $lte: endDate } } },
+        { $match: { parsedDatetime: { $gte: analysisStartDate, $lte: endDate } } },
         {
           $addFields: {
             dateOnly: { $dateToString: { format: '%Y-%m-%d', date: '$parsedDatetime' } }
@@ -268,6 +278,7 @@ export async function GET(request: NextRequest) {
       matchTolerance: MATCH_TOLERANCE,
       modelNames,
       excludedModel,
+      startDate: requestedStartDate,
       results
     }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error) {

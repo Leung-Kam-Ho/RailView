@@ -20,9 +20,11 @@ interface WheelAnalysisDialogProps {
     matchTolerance: number;
     modelNames: string[];
     excludedModel: string;
+    startDate: string;
     onClose: () => void;
     onRetry: () => void;
     onExcludedModelChange: (modelName: string) => void;
+    onStartDateChange: (startDate: string) => void;
     onSelectWheel: (wheel: WheelAnalysisResult) => void;
 }
 
@@ -50,9 +52,11 @@ export const WheelAnalysisDialog = ({
     matchTolerance,
     modelNames,
     excludedModel,
+    startDate,
     onClose,
     onRetry,
     onExcludedModelChange,
+    onStartDateChange,
     onSelectWheel
 }: WheelAnalysisDialogProps) => {
     const [search, setSearch] = useState('');
@@ -165,8 +169,8 @@ export const WheelAnalysisDialog = ({
                         </div>
                         <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-600 dark:text-slate-400 sm:text-sm">
                             {activeTab === 'warning-f1'
-                                ? `Same-day daily means are compared. Warning status is positive at ≥${warningThreshold} mm; the value-match rate is also shown separately.`
-                                : `A paired day is a match when the absolute difference between daily means is ≤${matchTolerance.toFixed(2)} mm. This tab reports match rate, not F1.`}
+                                ? `Same-day daily means from ${startDate} onward (inclusive). Warning status is positive at ≥${warningThreshold} mm; the value-match rate is separate.`
+                                : `Same-day daily means from ${startDate} onward (inclusive). A match is an absolute difference ≤${matchTolerance.toFixed(2)} mm; this tab reports match rate, not F1.`}
                         </p>
                     </div>
                     <button
@@ -266,6 +270,20 @@ export const WheelAnalysisDialog = ({
                                 className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
                           </div>
+                          <label className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+                              <span>From</span>
+                              <input
+                                  type="date"
+                                  value={startDate}
+                                  min="2024-08-01"
+                                  disabled={loading}
+                                  onChange={event => {
+                                      if (event.target.value) onStartDateChange(event.target.value);
+                                  }}
+                                  aria-label="Analyze records from this date onward"
+                                  className="min-w-0 bg-transparent text-xs text-slate-900 outline-none disabled:cursor-wait dark:text-slate-100"
+                              />
+                          </label>
                           <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                   <button
