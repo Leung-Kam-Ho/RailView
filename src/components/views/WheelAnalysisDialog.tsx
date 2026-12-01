@@ -1,8 +1,15 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, RefreshCw, Search, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, RefreshCw, Search, X } from 'lucide-react';
 import type { WheelAnalysisResult } from '@/types/fleet';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
 
 interface WheelAnalysisDialogProps {
     open: boolean;
@@ -11,8 +18,12 @@ interface WheelAnalysisDialogProps {
     results: WheelAnalysisResult[];
     warningThreshold: number;
     matchTolerance: number;
+    modelNames: string[];
+    excludedModel: string;
     onClose: () => void;
     onRetry: () => void;
+    onExcludedModelChange: (modelName: string) => void;
+    onSelectWheel: (wheel: WheelAnalysisResult) => void;
 }
 
 const formatPercent = (value: number | null) =>
@@ -32,8 +43,12 @@ export const WheelAnalysisDialog = ({
     results,
     warningThreshold,
     matchTolerance,
+    modelNames,
+    excludedModel,
     onClose,
-    onRetry
+    onRetry,
+    onExcludedModelChange,
+    onSelectWheel
 }: WheelAnalysisDialogProps) => {
     const [search, setSearch] = useState('');
     const [activeTab, setActiveTab] = useState<'warning-f1' | 'tolerance'>('warning-f1');
@@ -127,7 +142,8 @@ export const WheelAnalysisDialog = ({
                     </div>
 
                     <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="relative w-full sm:max-w-sm">
+                        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+                          <div className="relative w-full sm:max-w-sm sm:flex-1">
                             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                             <input
                                 type="search"
@@ -137,6 +153,31 @@ export const WheelAnalysisDialog = ({
                                 aria-label="Filter analysis results"
                                 className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
+                          </div>
+                          <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                  <button
+                                      type="button"
+                                      disabled={loading || modelNames.length === 0}
+                                      aria-label={excludedModel ? `Hide model ${excludedModel}` : 'Show all models'}
+                                      className="flex h-10 max-w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 disabled:cursor-wait disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 sm:min-w-48"
+                                  >
+                                      <span className="truncate">{excludedModel ? `Hidden: ${excludedModel}` : 'Hide model: None'}</span>
+                                      <ChevronDown className="h-4 w-4 shrink-0" />
+                                  </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
+                                  <DropdownMenuRadioGroup
+                                      value={excludedModel || '__all_models__'}
+                                      onValueChange={value => onExcludedModelChange(value === '__all_models__' ? '' : value)}
+                                  >
+                                      <DropdownMenuRadioItem value="__all_models__">Show all models</DropdownMenuRadioItem>
+                                      {modelNames.map(name => (
+                                          <DropdownMenuRadioItem key={name} value={name}>Hide {name}</DropdownMenuRadioItem>
+                                      ))}
+                                  </DropdownMenuRadioGroup>
+                              </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                             {filteredResults.length.toLocaleString()} of {results.length.toLocaleString()} wheels
@@ -159,7 +200,9 @@ export const WheelAnalysisDialog = ({
                     ) : filteredResults.length === 0 ? (
                         <div className="flex min-h-64 items-center justify-center rounded-xl border border-dashed border-slate-300 px-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
                             {results.length === 0
-                                ? 'No same-day measurement and prediction pairs were found in the analysis period.'
+                                ? excludedModel
+                                    ? `No same-day pairs remain after hiding “${excludedModel}”. Choose Show all models or hide a different model.`
+                                    : 'No same-day measurement and prediction pairs were found in the analysis period.'
                                 : 'No wheels match this filter.'}
                         </div>
                     ) : (
@@ -190,12 +233,19 @@ export const WheelAnalysisDialog = ({
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                     {filteredResults.map(row => (
                                         <tr key={`${row.trainId}-${row.coachId}-${row.wheelId}`} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                                            <td className="whitespace-nowrap px-3 py-3 font-medium text-slate-900 dark:text-slate-100">
-                                                <span>{row.trainId}</span>
-                                                <span className="mx-1 text-slate-400">/</span>
-                                                <span>{row.coachId}</span>
-                                                <span className="mx-1 text-slate-400">·</span>
-                                                <span className="font-mono">{row.wheelId}</span>
+                                            <td className="whitespace-nowrap px-3 py-3 font-medium">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onSelectWheel(row)}
+                                                    aria-label={`Open train ${row.trainId}, coach ${row.coachId}, wheel ${row.wheelId}`}
+                                                    className="rounded text-left text-slate-900 underline decoration-transparent underline-offset-2 transition hover:text-indigo-700 hover:decoration-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100 dark:hover:text-indigo-300"
+                                                >
+                                                    <span>{row.trainId}</span>
+                                                    <span className="mx-1 text-slate-400">/</span>
+                                                    <span>{row.coachId}</span>
+                                                    <span className="mx-1 text-slate-400">·</span>
+                                                    <span className="font-mono">{row.wheelId}</span>
+                                                </button>
                                             </td>
                                             {activeTab === 'warning-f1' ? <>
                                                 <td className="px-3 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{row.pairedDays}</td>

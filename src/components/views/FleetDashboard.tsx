@@ -27,7 +27,7 @@ const LIMIT_WARNING = 34.0;
 const LIMIT_CRITICAL = 35.0;
 
 export const FleetDashboard = (props: any) => {
-    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload, loadAnalysis, isAnalysisOpen, setIsAnalysisOpen, isAnalysisLoading, analysisError, analysisResults, analysisWarningThreshold, analysisTolerance } = props;
+    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, handleAnalysisWheelSelect, downloadAllCoachViews, closeWheelModal, cancelDownload, loadAnalysis, isAnalysisOpen, setIsAnalysisOpen, isAnalysisLoading, analysisError, analysisResults, analysisWarningThreshold, analysisTolerance, analysisModelNames, analysisExcludedModel, changeAnalysisExcludedModel } = props;
 
         const filteredFleet = fleetData.filter((t: any) => 
             t.id.toLowerCase().includes(searchTerm.toLowerCase())
@@ -116,7 +116,7 @@ export const FleetDashboard = (props: any) => {
                                 </button>
 
                                 <button
-                                    onClick={loadAnalysis}
+                                    onClick={() => loadAnalysis()}
                                     disabled={isAnalysisLoading}
                                     aria-label="Analyze wheel predictions"
                                     className="flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-sky-700 px-2 text-xs font-medium text-white hover:bg-sky-800 disabled:cursor-wait disabled:opacity-70 sm:px-3"
@@ -269,8 +269,12 @@ export const FleetDashboard = (props: any) => {
                     results={analysisResults}
                     warningThreshold={analysisWarningThreshold}
                     matchTolerance={analysisTolerance}
+                    modelNames={analysisModelNames}
+                    excludedModel={analysisExcludedModel}
                     onClose={() => setIsAnalysisOpen(false)}
-                    onRetry={loadAnalysis}
+                    onRetry={() => loadAnalysis()}
+                    onExcludedModelChange={changeAnalysisExcludedModel}
+                    onSelectWheel={handleAnalysisWheelSelect}
                 />
             </div>
         );

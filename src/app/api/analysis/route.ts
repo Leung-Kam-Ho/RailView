@@ -1,9 +1,11 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
 
 const START_DATE = new Date('2024-08-01T00:00:00.000Z');
 const WARNING_THRESHOLD = 34;
 const MATCH_TOLERANCE = 0.5;
+
+export const dynamic = 'force-dynamic';
 
 type DailyAggregate = {
   _id: {
@@ -30,40 +32,45 @@ type WheelMetrics = {
 const dailyKey = (row: DailyAggregate) =>
   JSON.stringify([row._id.TrainID, row._id.CoachID, row._id.WheelID, row._id.date]);
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const excludedModel = request.nextUrl.searchParams.get('exclude_model');
     const db = await getDatabase();
     const predictions = db.collection(process.env.MONGODB_PREDICTIONS_COLLECTION || 'Prediction');
     const measurements = db.collection(process.env.MONGODB_MEASUREMENTS_COLLECTION || 'MeasurementRecords');
     const endDate = new Date();
 
-    const [dailyPredictions, dailyMeasurements] = await Promise.all([
-      predictions.aggregate<DailyAggregate>([
-        {
-          $addFields: {
-            parsedDatetime: {
-              $convert: { input: '$Datetime', to: 'date', onError: null, onNull: null }
-            }
-          }
-        },
-        { $match: { parsedDatetime: { $gte: START_DATE, $lte: endDate } } },
-        {
-          $addFields: {
-            dateOnly: { $dateToString: { format: '%Y-%m-%d', date: '$parsedDatetime' } }
-          }
-        },
-        {
-          $group: {
-            _id: {
-              TrainID: '$TrainID',
-              CoachID: '$CoachID',
-              WheelID: '$WheelID',
-              date: '$dateOnly'
-            },
-            value: { $avg: '$Prediction' }
+    const predictionPipeline: any[] = [];
+    if (excludedModel) predictionPipeline.push({ $match: { ModelName: { $ne: excludedModel } } });
+    predictionPipeline.push(
+      {
+        $addFields: {
+          parsedDatetime: {
+            $convert: { input: '$Datetime', to: 'date', onError: null, onNull: null }
           }
         }
-      ], { allowDiskUse: true }).toArray(),
+      },
+      { $match: { parsedDatetime: { $gte: START_DATE, $lte: endDate } } },
+      {
+        $addFields: {
+          dateOnly: { $dateToString: { format: '%Y-%m-%d', date: '$parsedDatetime' } }
+        }
+      },
+      {
+        $group: {
+          _id: {
+            TrainID: '$TrainID',
+            CoachID: '$CoachID',
+            WheelID: '$WheelID',
+            date: '$dateOnly'
+          },
+          value: { $avg: '$Prediction' }
+        }
+      }
+    );
+
+    const [dailyPredictions, dailyMeasurements, rawModelNames] = await Promise.all([
+      predictions.aggregate<DailyAggregate>(predictionPipeline, { allowDiskUse: true }).toArray(),
       measurements.aggregate<DailyAggregate>([
         {
           $addFields: {
@@ -90,8 +97,13 @@ export async function GET() {
             value: { $avg: '$parsedSH' }
           }
         }
-      ], { allowDiskUse: true }).toArray()
+      ], { allowDiskUse: true }).toArray(),
+      predictions.distinct('ModelName')
     ]);
+
+    const modelNames = rawModelNames
+      .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+      .sort();
 
     const measurementByDay = new Map(dailyMeasurements.map(row => [dailyKey(row), row.value]));
     const metricsByWheel = new Map<string, WheelMetrics>();
@@ -153,10 +165,15 @@ export async function GET() {
     return NextResponse.json({
       warningThreshold: WARNING_THRESHOLD,
       matchTolerance: MATCH_TOLERANCE,
+      modelNames,
+      excludedModel,
       results
-    });
+    }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error) {
     console.error('Error analyzing prediction accuracy:', error);
-    return NextResponse.json({ error: 'Failed to analyze prediction accuracy' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to analyze prediction accuracy' },
+      { status: 500, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   }
 }

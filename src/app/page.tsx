@@ -412,6 +412,8 @@ const HomePage = () => {
     const [isAnalysisLoading, setIsAnalysisLoading] = useState(false);
     const [analysisError, setAnalysisError] = useState<string | null>(null);
     const [analysisResults, setAnalysisResults] = useState<WheelAnalysisResult[]>([]);
+    const [analysisModelNames, setAnalysisModelNames] = useState<string[]>([]);
+    const [analysisExcludedModel, setAnalysisExcludedModel] = useState('');
     const [analysisWarningThreshold, setAnalysisWarningThreshold] = useState(34);
     const [analysisTolerance, setAnalysisTolerance] = useState(0.5);
     const [sampleRate, setSampleRate] = useState<number>(3);
@@ -449,15 +451,18 @@ const HomePage = () => {
         setIsLoading(false);
     };
 
-    const loadAnalysis = async () => {
+    const loadAnalysis = async (excludedModel = analysisExcludedModel) => {
         setIsAnalysisOpen(true);
         setIsAnalysisLoading(true);
         setAnalysisError(null);
         try {
-            const response = await fetch('/api/analysis');
+            const modelParam = excludedModel ? `?exclude_model=${encodeURIComponent(excludedModel)}` : '';
+            const response = await fetch(`/api/analysis${modelParam}`, { cache: 'no-store' });
             if (!response.ok) throw new Error(`Analysis request failed (${response.status})`);
             const payload = await response.json();
             setAnalysisResults(payload.results ?? []);
+            setAnalysisModelNames(payload.modelNames ?? []);
+            setAnalysisExcludedModel(payload.excludedModel ?? excludedModel);
             setAnalysisWarningThreshold(payload.warningThreshold ?? 34);
             setAnalysisTolerance(payload.matchTolerance ?? 0.5);
         } catch (error) {
@@ -466,6 +471,11 @@ const HomePage = () => {
         } finally {
             setIsAnalysisLoading(false);
         }
+    };
+
+    const changeAnalysisExcludedModel = (modelName: string) => {
+        setAnalysisExcludedModel(modelName);
+        loadAnalysis(modelName);
     };
 
     useEffect(() => {
@@ -608,12 +618,28 @@ const HomePage = () => {
     };
 
     const handleWheelClick = async (wheel: any) => {
+        setSelectedWheel(wheel);
         if (!wheelTrends[wheel.id]) {
             const [trainId, coachId, wheelId] = wheel.id.split('-');
             const trend = await fetchWheelTrend(trainId, coachId, wheelId, sampleRate, selectedDate, excludedModelName, modelComparisonMode);
             setWheelTrends(prev => ({...prev, [wheel.id]: trend}));
         }
-        setSelectedWheel(wheel);
+    };
+
+    const handleAnalysisWheelSelect = (result: WheelAnalysisResult) => {
+        const train = fleetData.find(item => item.id === result.trainId);
+        const coach = train?.coaches.find(item => item.id === result.coachId);
+        const wheel = coach?.wheels.find(item => item.position === result.wheelId);
+        if (!train || !coach || !wheel) return;
+
+        setSelectedWheel(null);
+        setSelectedTrainId(train.id);
+        setSelectedCoachId(coach.id);
+        setWheelViewMode('detail');
+        setView('TRAIN');
+        setIsSidebarOpen(false);
+        setIsAnalysisOpen(false);
+        void handleWheelClick(wheel);
     };
 
     const downloadAllCoachViews = async () => {
@@ -803,7 +829,7 @@ const HomePage = () => {
     // Main Render Switch
     
     const allProps = {
-        fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, modelComparisonMode, setModelComparisonMode, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload, loadAnalysis, isAnalysisOpen, setIsAnalysisOpen, isAnalysisLoading, analysisError, analysisResults, analysisWarningThreshold, analysisTolerance
+        fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, modelComparisonMode, setModelComparisonMode, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, handleAnalysisWheelSelect, downloadAllCoachViews, closeWheelModal, cancelDownload, loadAnalysis, isAnalysisOpen, setIsAnalysisOpen, isAnalysisLoading, analysisError, analysisResults, analysisWarningThreshold, analysisTolerance, analysisModelNames, analysisExcludedModel, changeAnalysisExcludedModel
     };
 
     return (
