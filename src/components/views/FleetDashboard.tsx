@@ -21,12 +21,13 @@ import { format } from 'date-fns';
 import { Wheel, Coach, Train, WheelTrendPoint, FilteredCoach } from '@/types/fleet';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { WheelButton } from '@/components/ui/WheelButton';
+import { WheelAnalysisDialog } from '@/components/views/WheelAnalysisDialog';
 
 const LIMIT_WARNING = 34.0;
 const LIMIT_CRITICAL = 35.0;
 
 export const FleetDashboard = (props: any) => {
-    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload } = props;
+    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload, loadAnalysis, isAnalysisOpen, setIsAnalysisOpen, isAnalysisLoading, analysisError, analysisResults, analysisWarningThreshold, analysisTolerance } = props;
 
         const filteredFleet = fleetData.filter((t: any) => 
             t.id.toLowerCase().includes(searchTerm.toLowerCase())
@@ -112,6 +113,16 @@ export const FleetDashboard = (props: any) => {
                                 >
                                     <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
                                     <span className="hidden md:inline">{isLoading ? 'Fetching...' : 'Fetch'}</span>
+                                </button>
+
+                                <button
+                                    onClick={loadAnalysis}
+                                    disabled={isAnalysisLoading}
+                                    aria-label="Analyze wheel predictions"
+                                    className="flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-sky-700 px-2 text-xs font-medium text-white hover:bg-sky-800 disabled:cursor-wait disabled:opacity-70 sm:px-3"
+                                >
+                                    <Activity className={`h-3.5 w-3.5 ${isAnalysisLoading ? 'animate-pulse' : ''}`} />
+                                    <span className="hidden md:inline">Analyze</span>
                                 </button>
                                  
                                 <button
@@ -251,6 +262,16 @@ export const FleetDashboard = (props: any) => {
                         ))}
                     </div>
                 </div>
+                <WheelAnalysisDialog
+                    open={isAnalysisOpen}
+                    loading={isAnalysisLoading}
+                    error={analysisError}
+                    results={analysisResults}
+                    warningThreshold={analysisWarningThreshold}
+                    matchTolerance={analysisTolerance}
+                    onClose={() => setIsAnalysisOpen(false)}
+                    onRetry={loadAnalysis}
+                />
             </div>
         );
 };

@@ -22,7 +22,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
 import { Calendar as CalendarIcon } from 'lucide-react';
-import { Wheel, Coach, Train, WheelTrendPoint, FilteredCoach } from '@/types/fleet';
+import { Wheel, Coach, Train, WheelTrendPoint, FilteredCoach, WheelAnalysisResult } from '@/types/fleet';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { WheelButton } from '@/components/ui/WheelButton';
 import { FleetDashboard } from '@/components/views/FleetDashboard';
@@ -408,6 +408,12 @@ const HomePage = () => {
     const [modelNames, setModelNames] = useState<string[]>([]);
     const [excludedModelName, setExcludedModelName] = useState('');
     const [modelComparisonMode, setModelComparisonMode] = useState(false);
+    const [isAnalysisOpen, setIsAnalysisOpen] = useState(false);
+    const [isAnalysisLoading, setIsAnalysisLoading] = useState(false);
+    const [analysisError, setAnalysisError] = useState<string | null>(null);
+    const [analysisResults, setAnalysisResults] = useState<WheelAnalysisResult[]>([]);
+    const [analysisWarningThreshold, setAnalysisWarningThreshold] = useState(34);
+    const [analysisTolerance, setAnalysisTolerance] = useState(0.5);
     const [sampleRate, setSampleRate] = useState<number>(3);
     const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
     const [downloadProgress, setDownloadProgress] = useState<{current: number, total: number, currentTrain?: string, currentCoach?: string, cancelled?: boolean} | null>(null);
@@ -441,6 +447,25 @@ const HomePage = () => {
         setFleetData(data);
         setIsClient(true);
         setIsLoading(false);
+    };
+
+    const loadAnalysis = async () => {
+        setIsAnalysisOpen(true);
+        setIsAnalysisLoading(true);
+        setAnalysisError(null);
+        try {
+            const response = await fetch('/api/analysis');
+            if (!response.ok) throw new Error(`Analysis request failed (${response.status})`);
+            const payload = await response.json();
+            setAnalysisResults(payload.results ?? []);
+            setAnalysisWarningThreshold(payload.warningThreshold ?? 34);
+            setAnalysisTolerance(payload.matchTolerance ?? 0.5);
+        } catch (error) {
+            console.error('Error loading wheel analysis:', error);
+            setAnalysisError('Could not load the wheel analysis. Check the connection and try again.');
+        } finally {
+            setIsAnalysisLoading(false);
+        }
     };
 
     useEffect(() => {
@@ -778,7 +803,7 @@ const HomePage = () => {
     // Main Render Switch
     
     const allProps = {
-        fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, modelComparisonMode, setModelComparisonMode, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload
+        fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, modelComparisonMode, setModelComparisonMode, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload, loadAnalysis, isAnalysisOpen, setIsAnalysisOpen, isAnalysisLoading, analysisError, analysisResults, analysisWarningThreshold, analysisTolerance
     };
 
     return (

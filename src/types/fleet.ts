@@ -34,3 +34,17 @@ export interface WheelTrendPoint {
 }
 
 export type FilteredCoach = Coach & { trainId: string; trainStatus: 'healthy' | 'warning' | 'critical' };
+
+export interface WheelAnalysisResult {
+    trainId: string;
+    coachId: string;
+    wheelId: string;
+    pairedDays: number;
+    withinToleranceDays: number;
+    withinToleranceRate: number;
+    truePositive: number;
+    falsePositive: number;
+    falseNegative: number;
+    trueNegative: number;
+    f1Score: number | null;
+}

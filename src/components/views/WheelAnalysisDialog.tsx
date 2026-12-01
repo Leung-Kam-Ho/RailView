@@ -1,0 +1,247 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { AlertTriangle, RefreshCw, Search, X } from 'lucide-react';
+import type { WheelAnalysisResult } from '@/types/fleet';
+
+interface WheelAnalysisDialogProps {
+    open: boolean;
+    loading: boolean;
+    error: string | null;
+    results: WheelAnalysisResult[];
+    warningThreshold: number;
+    matchTolerance: number;
+    onClose: () => void;
+    onRetry: () => void;
+}
+
+const formatPercent = (value: number | null) =>
+    value === null ? '—' : `${(value * 100).toFixed(1)}%`;
+
+const f1Tone = (value: number | null) => {
+    if (value === null) return 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+    if (value >= 0.8) return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
+    if (value >= 0.5) return 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300';
+    return 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300';
+};
+
+export const WheelAnalysisDialog = ({
+    open,
+    loading,
+    error,
+    results,
+    warningThreshold,
+    matchTolerance,
+    onClose,
+    onRetry
+}: WheelAnalysisDialogProps) => {
+    const [search, setSearch] = useState('');
+    const [activeTab, setActiveTab] = useState<'warning-f1' | 'tolerance'>('warning-f1');
+
+    const filteredResults = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        return results
+            .filter(row => !term || `${row.trainId} ${row.coachId} ${row.wheelId}`.toLowerCase().includes(term))
+            .sort((a, b) => activeTab === 'warning-f1'
+                ? (b.f1Score ?? -1) - (a.f1Score ?? -1)
+                : b.withinToleranceRate - a.withinToleranceRate);
+    }, [results, search, activeTab]);
+
+    const averageF1 = useMemo(() => {
+        const scores = results.flatMap(row => row.f1Score === null ? [] : [row.f1Score]);
+        return scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
+    }, [results]);
+    const pairedDays = useMemo(() => results.reduce((sum, row) => sum + row.pairedDays, 0), [results]);
+    const totalWithinTolerance = useMemo(() => results.reduce((sum, row) => sum + row.withinToleranceDays, 0), [results]);
+    const overallToleranceRate = pairedDays ? totalWithinTolerance / pairedDays : null;
+
+    if (!open) return null;
+
+    return (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-2 backdrop-blur-sm sm:p-4" role="presentation">
+            <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="wheel-analysis-title"
+                className="flex max-h-[calc(100dvh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+            >
+                <header className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-4 dark:border-slate-800 dark:bg-slate-950 sm:px-6">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                                <span className="font-mono text-sm font-bold">F1</span>
+                            </div>
+                            <h2 id="wheel-analysis-title" className="text-lg font-bold text-slate-900 dark:text-slate-100 sm:text-xl">
+                                Wheel prediction analysis
+                            </h2>
+                        </div>
+                        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-slate-600 dark:text-slate-400 sm:text-sm">
+                            {activeTab === 'warning-f1'
+                                ? `Same-day daily means are compared. Warning status is positive at ≥${warningThreshold} mm; the value-match rate is also shown separately.`
+                                : `A paired day is a match when the absolute difference between daily means is ≤${matchTolerance.toFixed(2)} mm. This tab reports match rate, not F1.`}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close analysis"
+                        className="shrink-0 rounded-lg p-2 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
+                    >
+                        <X className="h-5 w-5" />
+                    </button>
+                </header>
+
+                <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+                    <div className="mb-4 flex w-full max-w-md rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-950" role="tablist" aria-label="Analysis metric">
+                        <button
+                            role="tab"
+                            aria-selected={activeTab === 'warning-f1'}
+                            onClick={() => setActiveTab('warning-f1')}
+                            className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${activeTab === 'warning-f1' ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                        >
+                            Warning F1
+                        </button>
+                        <button
+                            role="tab"
+                            aria-selected={activeTab === 'tolerance'}
+                            onClick={() => setActiveTab('tolerance')}
+                            className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${activeTab === 'tolerance' ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                        >
+                            ±{matchTolerance.toFixed(2)} match
+                        </button>
+                    </div>
+
+                    <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-6 sm:grid-cols-4 sm:gap-3">
+                        <SummaryCard label="Wheels analyzed" value={results.length.toLocaleString()} />
+                        <SummaryCard label="Paired days" value={pairedDays.toLocaleString()} />
+                        <SummaryCard
+                            label={activeTab === 'warning-f1' ? 'Mean wheel F1' : 'Match rate'}
+                            value={formatPercent(activeTab === 'warning-f1' ? averageF1 : overallToleranceRate)}
+                        />
+                        <SummaryCard
+                            label={activeTab === 'warning-f1' ? 'Within tolerance' : 'Outside tolerance days'}
+                            value={activeTab === 'warning-f1'
+                                ? formatPercent(overallToleranceRate)
+                                : (pairedDays - totalWithinTolerance).toLocaleString()}
+                        />
+                    </div>
+
+                    <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="relative w-full sm:max-w-sm">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                            <input
+                                type="search"
+                                value={search}
+                                onChange={event => setSearch(event.target.value)}
+                                placeholder="Filter by train, coach, or wheel"
+                                aria-label="Filter analysis results"
+                                className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                            />
+                        </div>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {filteredResults.length.toLocaleString()} of {results.length.toLocaleString()} wheels
+                        </p>
+                    </div>
+
+                    {loading ? (
+                        <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-sm text-slate-500 dark:text-slate-400">
+                            <RefreshCw className="h-6 w-6 animate-spin text-indigo-600" />
+                            <span>Comparing daily records…</span>
+                        </div>
+                    ) : error ? (
+                        <div className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-6 text-center dark:border-rose-900 dark:bg-rose-950/30">
+                            <AlertTriangle className="h-7 w-7 text-rose-600 dark:text-rose-400" />
+                            <p className="text-sm font-medium text-rose-800 dark:text-rose-200">{error}</p>
+                            <button onClick={onRetry} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700">
+                                Try again
+                            </button>
+                        </div>
+                    ) : filteredResults.length === 0 ? (
+                        <div className="flex min-h-64 items-center justify-center rounded-xl border border-dashed border-slate-300 px-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                            {results.length === 0
+                                ? 'No same-day measurement and prediction pairs were found in the analysis period.'
+                                : 'No wheels match this filter.'}
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                            <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+                                <thead className="sticky top-0 bg-slate-100 text-[11px] uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                    {activeTab === 'warning-f1' ? (
+                                        <tr>
+                                            <th className="px-3 py-3 font-semibold">Wheel</th>
+                                            <th className="px-3 py-3 text-right font-semibold">Paired days</th>
+                                            <th className="px-3 py-3 text-right font-semibold">±{matchTolerance.toFixed(2)} mm</th>
+                                            <th className="px-3 py-3 text-right font-semibold">TP</th>
+                                            <th className="px-3 py-3 text-right font-semibold">FP</th>
+                                            <th className="px-3 py-3 text-right font-semibold">FN</th>
+                                            <th className="px-3 py-3 text-right font-semibold">TN</th>
+                                            <th className="px-3 py-3 text-right font-semibold">Warning F1</th>
+                                        </tr>
+                                    ) : (
+                                        <tr>
+                                            <th className="px-3 py-3 font-semibold">Wheel</th>
+                                            <th className="px-3 py-3 text-right font-semibold">Paired days</th>
+                                            <th className="px-3 py-3 text-right font-semibold">Within ±{matchTolerance.toFixed(2)} mm</th>
+                                            <th className="px-3 py-3 text-right font-semibold">Outside tolerance</th>
+                                            <th className="px-3 py-3 text-right font-semibold">Match rate</th>
+                                        </tr>
+                                    )}
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    {filteredResults.map(row => (
+                                        <tr key={`${row.trainId}-${row.coachId}-${row.wheelId}`} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                                            <td className="whitespace-nowrap px-3 py-3 font-medium text-slate-900 dark:text-slate-100">
+                                                <span>{row.trainId}</span>
+                                                <span className="mx-1 text-slate-400">/</span>
+                                                <span>{row.coachId}</span>
+                                                <span className="mx-1 text-slate-400">·</span>
+                                                <span className="font-mono">{row.wheelId}</span>
+                                            </td>
+                                            {activeTab === 'warning-f1' ? <>
+                                                <td className="px-3 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{row.pairedDays}</td>
+                                                <td className="px-3 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                                                    {row.withinToleranceDays} <span className="text-slate-400">({formatPercent(row.withinToleranceRate)})</span>
+                                                </td>
+                                                <td className="px-3 py-3 text-right tabular-nums text-emerald-700 dark:text-emerald-300">{row.truePositive}</td>
+                                                <td className="px-3 py-3 text-right tabular-nums text-rose-700 dark:text-rose-300">{row.falsePositive}</td>
+                                                <td className="px-3 py-3 text-right tabular-nums text-amber-700 dark:text-amber-300">{row.falseNegative}</td>
+                                                <td className="px-3 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{row.trueNegative}</td>
+                                                <td className="px-3 py-3 text-right">
+                                                    <span className={`inline-flex min-w-16 justify-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${f1Tone(row.f1Score)}`}>
+                                                        {formatPercent(row.f1Score)}
+                                                    </span>
+                                                </td>
+                                            </> : <>
+                                                <td className="px-3 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{row.pairedDays}</td>
+                                                <td className="px-3 py-3 text-right tabular-nums text-emerald-700 dark:text-emerald-300">{row.withinToleranceDays}</td>
+                                                <td className="px-3 py-3 text-right tabular-nums text-rose-700 dark:text-rose-300">{row.pairedDays - row.withinToleranceDays}</td>
+                                                <td className="px-3 py-3 text-right">
+                                                    <span className={`inline-flex min-w-16 justify-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${f1Tone(row.withinToleranceRate)}`}>
+                                                        {formatPercent(row.withinToleranceRate)}
+                                                    </span>
+                                                </td>
+                                            </>}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+
+                    <p className="mt-4 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                        {activeTab === 'warning-f1'
+                            ? 'F1 = 2TP / (2TP + FP + FN), using measured and predicted warning status on same-day pairs. The tolerance statistic is a separate value-match rate.'
+                            : `Each same-day pair is marked as a match when |daily prediction mean − daily measurement mean| ≤ ${matchTolerance.toFixed(2)} mm. The per-wheel match rate is matches ÷ paired days.`}
+                    </p>
+                </div>
+            </section>
+        </div>
+    );
+};
+
+const SummaryCard = ({ label, value }: { label: string; value: string }) => (
+    <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-4">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:text-xs">{label}</p>
+        <p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-2xl">{value}</p>
+    </div>
+);
