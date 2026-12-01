@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { KNOWN_MODEL_NAMES } from '@/lib/model-names';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -23,13 +24,36 @@ export async function GET(request: NextRequest) {
     if (modelNamesOnly) {
       const modelNames = await predictions_collection.distinct('ModelName');
       return NextResponse.json(
-        modelNames.filter((name): name is string => typeof name === 'string' && name.trim().length > 0).sort()
+        [...new Set([
+          ...KNOWN_MODEL_NAMES,
+          ...modelNames.filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+        ])].sort()
       );
     }
 
     if (wheel_id) {
       // For specific wheel, aggregate by date
-      const wheelQuery = excludedModel ? { ...query, ModelName: { $ne: excludedModel } } : query;
+      const wheelQuery = excludedModel
+        ? {
+            $and: [
+              query,
+              {
+                $expr: {
+                  $ne: [
+                    {
+                      $trim: {
+                        input: {
+                          $convert: { input: '$ModelName', to: 'string', onError: '', onNull: '' }
+                        }
+                      }
+                    },
+                    excludedModel.trim()
+                  ]
+                }
+              }
+            ]
+          }
+        : query;
       let pipeline: any[] = [
         { $match: wheelQuery },
         {

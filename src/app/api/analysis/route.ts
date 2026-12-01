@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getDatabase } from '@/lib/mongodb';
+import { KNOWN_MODEL_NAMES } from '@/lib/model-names';
 
 const START_DATE = new Date('2024-08-01T00:00:00.000Z');
 const WARNING_THRESHOLD = 34;
@@ -8,6 +9,28 @@ const MATCH_TOLERANCE = 0.5;
 export const dynamic = 'force-dynamic';
 
 type DailyAggregate = {
+  _id: {
+    TrainID: unknown;
+    CoachID: unknown;
+    WheelID: unknown;
+    date: unknown;
+  };
+  value: number;
+};
+
+type DailyModelAggregate = {
+  _id: {
+    TrainID: unknown;
+    CoachID: unknown;
+    WheelID: unknown;
+    date: unknown;
+    ModelName: unknown;
+  };
+  sum: number;
+  count: number;
+};
+
+type NormalizedDailyAggregate = {
   _id: {
     TrainID: string;
     CoachID: string;
@@ -29,8 +52,27 @@ type WheelMetrics = {
   trueNegative: number;
 };
 
-const dailyKey = (row: DailyAggregate) =>
+const dailyKey = (row: NormalizedDailyAggregate) =>
   JSON.stringify([row._id.TrainID, row._id.CoachID, row._id.WheelID, row._id.date]);
+
+const normalizeIdentifier = (value: unknown): string | null => {
+  if (typeof value === 'string') return value.trim() || null;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return null;
+};
+
+const normalizeDailyAggregate = (row: DailyAggregate): NormalizedDailyAggregate | null => {
+  const TrainID = normalizeIdentifier(row._id.TrainID);
+  const CoachID = normalizeIdentifier(row._id.CoachID);
+  const WheelID = normalizeIdentifier(row._id.WheelID);
+  const date = normalizeIdentifier(row._id.date);
+  if (!TrainID || !CoachID || !WheelID || !date) return null;
+
+  return {
+    ...row,
+    _id: { TrainID, CoachID, WheelID, date }
+  };
+};
 
 export async function GET(request: NextRequest) {
   try {
@@ -40,13 +82,21 @@ export async function GET(request: NextRequest) {
     const measurements = db.collection(process.env.MONGODB_MEASUREMENTS_COLLECTION || 'MeasurementRecords');
     const endDate = new Date();
 
-    const predictionPipeline: any[] = [];
-    if (excludedModel) predictionPipeline.push({ $match: { ModelName: { $ne: excludedModel } } });
-    predictionPipeline.push(
+    const predictionPipeline = [
       {
         $addFields: {
           parsedDatetime: {
             $convert: { input: '$Datetime', to: 'date', onError: null, onNull: null }
+          },
+          parsedPrediction: {
+            $convert: { input: '$Prediction', to: 'double', onError: null, onNull: null }
+          },
+          normalizedModelName: {
+            $trim: {
+              input: {
+                $convert: { input: '$ModelName', to: 'string', onError: '', onNull: '' }
+              }
+            }
           }
         }
       },
@@ -62,15 +112,17 @@ export async function GET(request: NextRequest) {
             TrainID: '$TrainID',
             CoachID: '$CoachID',
             WheelID: '$WheelID',
-            date: '$dateOnly'
+            date: '$dateOnly',
+            ModelName: '$normalizedModelName'
           },
-          value: { $avg: '$Prediction' }
+          sum: { $sum: { $ifNull: ['$parsedPrediction', 0] } },
+          count: { $sum: { $cond: [{ $ne: ['$parsedPrediction', null] }, 1, 0] } }
         }
       }
-    );
+    ];
 
-    const [dailyPredictions, dailyMeasurements, rawModelNames] = await Promise.all([
-      predictions.aggregate<DailyAggregate>(predictionPipeline, { allowDiskUse: true }).toArray(),
+    const [dailyModelPredictions, dailyMeasurements, rawModelNames] = await Promise.all([
+      predictions.aggregate<DailyModelAggregate>(predictionPipeline, { allowDiskUse: true }).toArray(),
       measurements.aggregate<DailyAggregate>([
         {
           $addFields: {
@@ -101,20 +153,53 @@ export async function GET(request: NextRequest) {
       predictions.distinct('ModelName')
     ]);
 
-    const modelNames = rawModelNames
-      .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
-      .sort();
+    const modelNames = [...new Set([
+      ...KNOWN_MODEL_NAMES,
+      ...rawModelNames
+        .filter((name): name is string => typeof name === 'string' && name.trim().length > 0)
+        .map(name => name.trim())
+    ])].sort();
 
-    const measurementByDay = new Map(dailyMeasurements.map(row => [dailyKey(row), row.value]));
+    const validDailyMeasurements = dailyMeasurements
+      .map(normalizeDailyAggregate)
+      .filter((row): row is NormalizedDailyAggregate => row !== null);
+
+    const combinedPredictions = new Map<string, {
+      _id: NormalizedDailyAggregate['_id'];
+      sum: number;
+      count: number;
+    }>();
+    const excludedModelName = excludedModel?.trim();
+    for (const modelPrediction of dailyModelPredictions) {
+      const modelName = normalizeIdentifier(modelPrediction._id.ModelName) ?? '';
+      if (excludedModelName && modelName === excludedModelName) continue;
+      if (modelPrediction.count <= 0) continue;
+
+      const normalized = normalizeDailyAggregate({ _id: modelPrediction._id, value: 0 });
+      if (!normalized) continue;
+      const key = dailyKey(normalized);
+      const current = combinedPredictions.get(key);
+      if (current) {
+        current.sum += modelPrediction.sum;
+        current.count += modelPrediction.count;
+      } else {
+        combinedPredictions.set(key, {
+          _id: normalized._id,
+          sum: modelPrediction.sum,
+          count: modelPrediction.count
+        });
+      }
+    }
+
+    const validDailyPredictions: NormalizedDailyAggregate[] = [...combinedPredictions.values()].map(row => ({
+      _id: row._id,
+      value: row.sum / row.count
+    }));
+
+    const measurementByDay = new Map(validDailyMeasurements.map(row => [dailyKey(row), row.value]));
     const metricsByWheel = new Map<string, WheelMetrics>();
 
-    for (const prediction of dailyPredictions) {
-      const measurement = measurementByDay.get(dailyKey(prediction));
-      if (measurement === undefined || !Number.isFinite(measurement) || !Number.isFinite(prediction.value)) {
-        continue;
-      }
-
-      const { TrainID: trainId, CoachID: coachId, WheelID: wheelId } = prediction._id;
+    const ensureWheelMetrics = (trainId: string, coachId: string, wheelId: string) => {
       const wheelKey = JSON.stringify([trainId, coachId, wheelId]);
       let metrics = metricsByWheel.get(wheelKey);
       if (!metrics) {
@@ -131,6 +216,22 @@ export async function GET(request: NextRequest) {
         };
         metricsByWheel.set(wheelKey, metrics);
       }
+      return metrics;
+    };
+
+    for (const measurement of validDailyMeasurements) {
+      const { TrainID, CoachID, WheelID } = measurement._id;
+      ensureWheelMetrics(TrainID, CoachID, WheelID);
+    }
+
+    for (const prediction of validDailyPredictions) {
+      const measurement = measurementByDay.get(dailyKey(prediction));
+      if (measurement === undefined || !Number.isFinite(measurement) || !Number.isFinite(prediction.value)) {
+        continue;
+      }
+
+      const { TrainID: trainId, CoachID: coachId, WheelID: wheelId } = prediction._id;
+      const metrics = ensureWheelMetrics(trainId, coachId, wheelId);
 
       metrics.pairedDays += 1;
       if (Math.abs(prediction.value - measurement) <= MATCH_TOLERANCE) {
@@ -152,7 +253,7 @@ export async function GET(request: NextRequest) {
           ...metrics,
           f1Score: f1Denominator === 0 ? null : (2 * metrics.truePositive) / f1Denominator,
           withinToleranceRate: metrics.pairedDays === 0
-            ? 0
+            ? null
             : metrics.withinToleranceDays / metrics.pairedDays
         };
       })

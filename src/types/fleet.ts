@@ -41,7 +41,7 @@ export interface WheelAnalysisResult {
     wheelId: string;
     pairedDays: number;
     withinToleranceDays: number;
-    withinToleranceRate: number;
+    withinToleranceRate: number | null;
     truePositive: number;
     falsePositive: number;
     falseNegative: number;

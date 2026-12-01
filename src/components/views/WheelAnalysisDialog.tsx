@@ -59,13 +59,20 @@ export const WheelAnalysisDialog = ({
             .filter(row => !term || `${row.trainId} ${row.coachId} ${row.wheelId}`.toLowerCase().includes(term))
             .sort((a, b) => activeTab === 'warning-f1'
                 ? (b.f1Score ?? -1) - (a.f1Score ?? -1)
-                : b.withinToleranceRate - a.withinToleranceRate);
+                : (b.withinToleranceRate ?? -1) - (a.withinToleranceRate ?? -1));
     }, [results, search, activeTab]);
 
-    const averageF1 = useMemo(() => {
-        const scores = results.flatMap(row => row.f1Score === null ? [] : [row.f1Score]);
-        return scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
-    }, [results]);
+    const confusionCounts = useMemo(() => ({
+        truePositive: results.reduce((sum, row) => sum + row.truePositive, 0),
+        falsePositive: results.reduce((sum, row) => sum + row.falsePositive, 0),
+        falseNegative: results.reduce((sum, row) => sum + row.falseNegative, 0),
+        trueNegative: results.reduce((sum, row) => sum + row.trueNegative, 0)
+    }), [results]);
+    const overallF1 = useMemo(() => {
+        const { truePositive, falsePositive, falseNegative } = confusionCounts;
+        const denominator = 2 * truePositive + falsePositive + falseNegative;
+        return denominator === 0 ? null : (2 * truePositive) / denominator;
+    }, [confusionCounts]);
     const pairedDays = useMemo(() => results.reduce((sum, row) => sum + row.pairedDays, 0), [results]);
     const totalWithinTolerance = useMemo(() => results.reduce((sum, row) => sum + row.withinToleranceDays, 0), [results]);
     const overallToleranceRate = pairedDays ? totalWithinTolerance / pairedDays : null;
@@ -130,8 +137,8 @@ export const WheelAnalysisDialog = ({
                         <SummaryCard label="Wheels analyzed" value={results.length.toLocaleString()} />
                         <SummaryCard label="Paired days" value={pairedDays.toLocaleString()} />
                         <SummaryCard
-                            label={activeTab === 'warning-f1' ? 'Mean wheel F1' : 'Match rate'}
-                            value={formatPercent(activeTab === 'warning-f1' ? averageF1 : overallToleranceRate)}
+                            label={activeTab === 'warning-f1' ? 'Overall F1' : 'Match rate'}
+                            value={formatPercent(activeTab === 'warning-f1' ? overallF1 : overallToleranceRate)}
                         />
                         <SummaryCard
                             label={activeTab === 'warning-f1' ? 'Within tolerance' : 'Outside tolerance days'}
@@ -140,6 +147,43 @@ export const WheelAnalysisDialog = ({
                                 : (pairedDays - totalWithinTolerance).toLocaleString()}
                         />
                     </div>
+
+                    {activeTab === 'warning-f1' && (
+                        <section aria-labelledby="confusion-matrix-title" className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950 sm:mb-6 sm:p-5">
+                            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+                                <div>
+                                    <h3 id="confusion-matrix-title" className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
+                                        Overall confusion matrix
+                                    </h3>
+                                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
+                                        Positive = warning status at or above {warningThreshold} mm · pooled across all same-day wheel pairs
+                                    </p>
+                                </div>
+                                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actual rows · Predicted columns</div>
+                            </div>
+                            <div className="grid grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)] sm:gap-2">
+                                <div />
+                                <div className="flex min-h-10 items-center justify-center rounded-lg px-1 text-center text-[10px] font-semibold text-slate-600 dark:text-slate-300 sm:text-xs">
+                                    Predicted: not warning
+                                </div>
+                                <div className="flex min-h-10 items-center justify-center rounded-lg px-1 text-center text-[10px] font-semibold text-slate-600 dark:text-slate-300 sm:text-xs">
+                                    Predicted: warning
+                                </div>
+
+                                <div className="flex items-center pr-1 text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300 sm:text-xs">
+                                    Actual: not warning
+                                </div>
+                                <ConfusionCell label="True Negative (TN)" value={confusionCounts.trueNegative} tone="slate" />
+                                <ConfusionCell label="False Positive (FP)" value={confusionCounts.falsePositive} tone="rose" />
+
+                                <div className="flex items-center pr-1 text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300 sm:text-xs">
+                                    Actual: warning
+                                </div>
+                                <ConfusionCell label="False Negative (FN)" value={confusionCounts.falseNegative} tone="amber" />
+                                <ConfusionCell label="True Positive (TP)" value={confusionCounts.truePositive} tone="emerald" />
+                            </div>
+                        </section>
+                    )}
 
                     <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center">
@@ -166,7 +210,7 @@ export const WheelAnalysisDialog = ({
                                       <ChevronDown className="h-4 w-4 shrink-0" />
                                   </button>
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
+                              <DropdownMenuContent align="start" className="z-[70] max-h-72 overflow-y-auto">
                                   <DropdownMenuRadioGroup
                                       value={excludedModel || '__all_models__'}
                                       onValueChange={value => onExcludedModelChange(value === '__all_models__' ? '' : value)}
@@ -265,10 +309,14 @@ export const WheelAnalysisDialog = ({
                                                 <td className="px-3 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{row.pairedDays}</td>
                                                 <td className="px-3 py-3 text-right tabular-nums text-emerald-700 dark:text-emerald-300">{row.withinToleranceDays}</td>
                                                 <td className="px-3 py-3 text-right tabular-nums text-rose-700 dark:text-rose-300">{row.pairedDays - row.withinToleranceDays}</td>
-                                                <td className="px-3 py-3 text-right">
-                                                    <span className={`inline-flex min-w-16 justify-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${f1Tone(row.withinToleranceRate)}`}>
-                                                        {formatPercent(row.withinToleranceRate)}
-                                                    </span>
+                                            <td className="px-3 py-3 text-right">
+                                                    {row.pairedDays === 0 ? (
+                                                        <span className="text-xs text-slate-400">No pairs</span>
+                                                    ) : (
+                                                        <span className={`inline-flex min-w-16 justify-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${f1Tone(row.withinToleranceRate)}`}>
+                                                            {formatPercent(row.withinToleranceRate)}
+                                                        </span>
+                                                    )}
                                                 </td>
                                             </>}
                                         </tr>
@@ -280,7 +328,7 @@ export const WheelAnalysisDialog = ({
 
                     <p className="mt-4 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                         {activeTab === 'warning-f1'
-                            ? 'F1 = 2TP / (2TP + FP + FN), using measured and predicted warning status on same-day pairs. The tolerance statistic is a separate value-match rate.'
+                            ? 'Overall F1 pools TP, FP, and FN across all wheel/day pairs, then calculates 2TP / (2TP + FP + FN). The table still shows each wheel’s individual F1.'
                             : `Each same-day pair is marked as a match when |daily prediction mean − daily measurement mean| ≤ ${matchTolerance.toFixed(2)} mm. The per-wheel match rate is matches ÷ paired days.`}
                     </p>
                 </div>
@@ -293,5 +341,27 @@ const SummaryCard = ({ label, value }: { label: string; value: string }) => (
     <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-4">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:text-xs">{label}</p>
         <p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-2xl">{value}</p>
+    </div>
+);
+
+const CONFUSION_TONES = {
+    slate: 'border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+    rose: 'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200',
+    amber: 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200',
+    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200'
+};
+
+const ConfusionCell = ({
+    label,
+    value,
+    tone
+}: {
+    label: string;
+    value: number;
+    tone: keyof typeof CONFUSION_TONES;
+}) => (
+    <div className={`flex min-h-20 flex-col items-center justify-center rounded-lg border px-2 py-2 text-center sm:min-h-24 ${CONFUSION_TONES[tone]}`}>
+        <span className="text-[9px] font-semibold leading-tight opacity-75 sm:text-xs">{label}</span>
+        <span className="mt-1 text-xl font-bold tabular-nums sm:text-2xl">{value.toLocaleString()}</span>
     </div>
 );
