@@ -46,6 +46,7 @@ const fetchFleet = async (date?: Date) => {
     try {
         const fleetDateParam = date ? `?date=${date.toISOString().split('T')[0]}` : '';
         const response = await fetch(`/api/predictions${fleetDateParam}`);
+        if (!response.ok) throw new Error(`Fleet request failed (${response.status})`);
         const records: any[] = await response.json();
 
         // Group records by train, coach, wheel
@@ -166,11 +167,24 @@ const fetchFleet = async (date?: Date) => {
 };
 
 // Fetch trend data for a specific wheel
-const fetchWheelTrend = async (trainId: string, coachId: string, wheelId: string, sampleRate: number = 3, date?: Date) => {
+const fetchWheelTrend = async (trainId: string, coachId: string, wheelId: string, sampleRate: number = 3, date?: Date, excludedModel?: string) => {
     try {
         const predictionDateParam = date ? `&date=${date.toISOString().split('T')[0]}` : '';
-        const response = await fetch(`/api/predictions?train_id=${trainId}&coach_id=${coachId}&wheel_id=${wheelId}${predictionDateParam}`);
-        const aggregated: any[] = await response.json();
+        const excludedModelParam = excludedModel ? `&exclude_model=${encodeURIComponent(excludedModel)}` : '';
+        const measurementDateParam = date ? `&date=${date.toISOString().split('T')[0]}` : '';
+        const predictionUrl = `/api/predictions?train_id=${encodeURIComponent(trainId)}&coach_id=${encodeURIComponent(coachId)}&wheel_id=${encodeURIComponent(wheelId)}${predictionDateParam}${excludedModelParam}`;
+        const measurementUrl = `/api/measurements?train_id=${encodeURIComponent(trainId)}&coach_id=${encodeURIComponent(coachId)}&wheel_id=${encodeURIComponent(wheelId)}${measurementDateParam}`;
+        const [response, actualResponse] = await Promise.all([
+            fetch(predictionUrl),
+            fetch(measurementUrl)
+        ]);
+        if (!response.ok || !actualResponse.ok) {
+            throw new Error(`Wheel trend request failed (${response.status}/${actualResponse.status})`);
+        }
+        const [aggregated, actualSegments]: [any[], any[][]] = await Promise.all([
+            response.json(),
+            actualResponse.json()
+        ]);
 
         // Sort by date
         aggregated.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -202,11 +216,6 @@ const fetchWheelTrend = async (trainId: string, coachId: string, wheelId: string
             });
         }
 
-        // Fetch actual measurements
-        const measurementDateParam = date ? `&date=${date.toISOString().split('T')[0]}` : '';
-        const actualResponse = await fetch(`/api/measurements?train_id=${trainId}&coach_id=${coachId}&wheel_id=${wheelId}${measurementDateParam}`);
-        const actualSegments: any[][] = await actualResponse.json();
-
         // Flatten segments into a map date -> sh
         const actualMap: { [key: string]: number } = {};
         actualSegments.forEach(segment => {
@@ -217,15 +226,16 @@ const fetchWheelTrend = async (trainId: string, coachId: string, wheelId: string
 
         // Add actual to sampled data
         sampled.forEach(point => {
-            if (actualMap[point.date]) {
+            if (Object.prototype.hasOwnProperty.call(actualMap, point.date)) {
                 point.actual = actualMap[point.date];
             }
         });
 
         // Also add actual points that are not in sampled (but only up to selected date)
         const cutoffDate = date ? date.toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+        const sampledDates = new Set(sampled.map(point => point.date));
         Object.keys(actualMap).forEach(date => {
-            if (!sampled.find(p => p.date === date) && date <= cutoffDate) {
+            if (!sampledDates.has(date) && date <= cutoffDate) {
                 sampled.push({
                     date,
                     valMean: null,
@@ -370,6 +380,8 @@ const HomePage = () => {
     const [sortBy, setSortBy] = useState<'status' | 'trainset' | 'wear'>('status');
     const [wheelViewMode, setWheelViewMode] = useState<'compact' | 'detail'>('detail');
     const [wheelTrends, setWheelTrends] = useState<Record<string, any[]>>({});
+    const [modelNames, setModelNames] = useState<string[]>([]);
+    const [excludedModelName, setExcludedModelName] = useState('');
     const [sampleRate, setSampleRate] = useState<number>(3);
     const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
     const [downloadProgress, setDownloadProgress] = useState<{current: number, total: number, currentTrain?: string, currentCoach?: string, cancelled?: boolean} | null>(null);
@@ -387,15 +399,14 @@ const HomePage = () => {
     const [isClient, setIsClient] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Load trends for all wheels in a coach one by one
+    // Load wheel trends concurrently so the coach view waits for the slowest wheel only.
     const loadAllWheelTrends = async (coach: Coach) => {
-        const newTrends: Record<string, any[]> = {};
-        for (const wheel of coach.wheels) {
+        const trends = await Promise.all(coach.wheels.map(async wheel => {
             const [trainId, coachId, wheelId] = wheel.id.split('-');
-            const trend = await fetchWheelTrend(trainId, coachId, wheelId, sampleRate, selectedDate);
-            newTrends[wheel.id] = trend;
-            setWheelTrends(prev => ({...prev, [wheel.id]: trend}));
-        }
+            const trend = await fetchWheelTrend(trainId, coachId, wheelId, sampleRate, selectedDate, excludedModelName);
+            return [wheel.id, trend] as const;
+        }));
+        setWheelTrends(prev => ({ ...prev, ...Object.fromEntries(trends) }));
     };
 
     const loadData = async () => {
@@ -416,6 +427,22 @@ const HomePage = () => {
         }
     }, [selectedDate]);
 
+    useEffect(() => {
+        if (view !== 'TRAIN' || modelNames.length > 0) return;
+
+        fetch('/api/predictions?model_names=true')
+            .then(response => {
+                if (!response.ok) throw new Error(`Model list request failed (${response.status})`);
+                return response.json();
+            })
+            .then((names: unknown) => {
+                if (Array.isArray(names)) {
+                    setModelNames(names.filter((name): name is string => typeof name === 'string'));
+                }
+            })
+            .catch(error => console.error('Error fetching model names:', error));
+    }, [view, modelNames.length]);
+
     const selectedTrainData = useMemo(() =>
         fleetData.find(t => t.id === selectedTrainId),
     [fleetData, selectedTrainId]);
@@ -425,14 +452,14 @@ const HomePage = () => {
     [selectedTrainData, selectedCoachId]);
 
     useEffect(() => {
-        setWheelTrends({}); // Clear trends when sample rate changes
-    }, [sampleRate]);
+        setWheelTrends({}); // Clear cached trends when chart filters change
+    }, [sampleRate, excludedModelName]);
 
     useEffect(() => {
         if (wheelViewMode === 'detail' && selectedCoachData) {
             loadAllWheelTrends(selectedCoachData);
         }
-    }, [wheelViewMode, selectedCoachData, sampleRate]);
+    }, [wheelViewMode, selectedCoachData, sampleRate, selectedDate, excludedModelName]);
 
     const criticalIssues = useMemo(() => {
         if (!isClient) return [];
@@ -532,7 +559,7 @@ const HomePage = () => {
     const handleWheelClick = async (wheel: any) => {
         if (!wheelTrends[wheel.id]) {
             const [trainId, coachId, wheelId] = wheel.id.split('-');
-            const trend = await fetchWheelTrend(trainId, coachId, wheelId, 3, selectedDate);
+            const trend = await fetchWheelTrend(trainId, coachId, wheelId, sampleRate, selectedDate, excludedModelName);
             setWheelTrends(prev => ({...prev, [wheel.id]: trend}));
         }
         setSelectedWheel(wheel);
@@ -725,7 +752,7 @@ const HomePage = () => {
     // Main Render Switch
     
     const allProps = {
-        fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload
+        fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload
     };
 
     return (

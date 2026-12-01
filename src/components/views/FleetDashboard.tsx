@@ -33,18 +33,18 @@ export const FleetDashboard = (props: any) => {
         );
 
         return (
-            <div className="flex min-h-screen w-full bg-slate-50 dark:bg-slate-900 font-sans text-slate-800 dark:text-slate-200 overflow-x-hidden">
-                <div className="flex-1 flex flex-col min-h-screen w-full overflow-x-hidden">
-                    <header className="bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 p-2 md:p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-2 md:gap-4 w-full">
-                             <div className="flex items-center justify-between w-full flex-wrap gap-2">
-                                 <div className="flex items-center gap-1 md:gap-3">
+            <div className="flex min-h-screen w-full min-w-0 bg-slate-50 dark:bg-slate-900 font-sans text-slate-800 dark:text-slate-200 overflow-x-hidden">
+                <div className="flex min-h-screen min-w-0 flex-1 flex-col overflow-x-hidden">
+                    <header className="flex w-full flex-col gap-3 border-b border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:p-6">
+                             <div className="flex w-full min-w-0 items-center justify-between lg:w-auto lg:flex-none">
+                                 <div className="flex min-w-0 items-center gap-2 md:gap-3">
                                      <button
                                          onClick={() => setIsSidebarOpen(!isSidebarOpen)}
                                          className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors md:hidden"
                                      >
                                          <Menu className="w-4 h-4 text-slate-600 dark:text-slate-400" />
                                      </button>
-                                     <div className="min-w-0 flex-1">
+                                      <div className="min-w-0">
                                          <h1 className="text-base md:text-xl lg:text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1 md:gap-2 truncate">
                                              <TrainIcon className="w-4 h-4 md:w-5 md:h-5 text-indigo-600 flex-shrink-0" /> <span className="truncate">{'RailView'}</span>
                                          </h1>
@@ -56,13 +56,14 @@ export const FleetDashboard = (props: any) => {
                                      </div>
                                  </div>
                              </div>
-                         <div className="flex items-center gap-1 md:gap-3 flex-wrap w-full md:w-auto">
-                                <div className="relative flex-1 min-w-0">
-                                    <Search className="absolute left-2 top-2 text-slate-400 dark:text-slate-500 w-3 h-3" />
-                                    <input
-                                        type="text"
-                                        placeholder="Search..."
-                                        className="pl-7 pr-2 py-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500 w-full text-xs md:text-sm"
+                          <div className="grid w-full min-w-0 grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap lg:w-auto lg:flex-1 lg:justify-end lg:gap-3">
+                                 <div className="relative col-span-3 min-w-0 sm:flex-1 lg:w-44 lg:flex-none xl:w-60">
+                                     <Search className="absolute left-2 top-2 text-slate-400 dark:text-slate-500 w-3 h-3" />
+                                     <input
+                                         type="text"
+                                         placeholder="Search..."
+                                         aria-label="Search trains and coaches"
+                                         className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white py-1.5 pl-7 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800"
                                         value={searchTerm}
                                         onChange={(e) => setSearchTerm(e.target.value)}
                                     />
@@ -71,7 +72,8 @@ export const FleetDashboard = (props: any) => {
                                 <Popover>
                                     <PopoverTrigger asChild>
                              <button
-                                        className="flex items-center gap-1 px-1.5 md:px-3 py-1 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-[10px] md:text-xs"
+                                         aria-label={selectedDate ? `Selected date: ${format(selectedDate, 'PPP')}` : 'Choose date'}
+                                         className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 sm:px-3"
                                     >
                                         <CalendarIcon className="w-3 h-3 text-slate-500 dark:text-slate-400" />
                                         <span className="hidden sm:inline">{selectedDate ? format(selectedDate, 'PPP') : 'Date'}</span>
@@ -91,12 +93,12 @@ export const FleetDashboard = (props: any) => {
                                
                                 <button
                                     onClick={() => setSelectedDate(new Date())}
-                                    className="px-2 md:px-3 py-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-[10px] md:text-xs font-medium"
+                                     className="h-9 whitespace-nowrap rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
                                 >
                                     Today
                                 </button>
-                                 <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as 'trainset' | 'coach')}>
-                                     <TabsList className="grid w-full grid-cols-2 text-[10px] md:text-xs">
+                                  <Tabs className="w-full sm:w-auto" value={viewMode} onValueChange={(value) => setViewMode(value as 'trainset' | 'coach')}>
+                                      <TabsList className="grid h-9 w-full grid-cols-2 text-xs sm:w-36">
                                          <TabsTrigger value="trainset">Train</TabsTrigger>
                                          <TabsTrigger value="coach">Coach</TabsTrigger>
                                      </TabsList>
@@ -105,7 +107,8 @@ export const FleetDashboard = (props: any) => {
                                 <button
                                     onClick={loadData}
                                     disabled={isLoading}
-                                    className="px-1.5 md:px-4 py-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:bg-slate-400 disabled:cursor-not-allowed text-[10px] md:text-xs font-medium flex items-center gap-1"
+                                     aria-label={isLoading ? 'Fetching data' : 'Fetch data'}
+                                     className="flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-indigo-600 px-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-400 sm:px-3"
                                 >
                                     <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
                                     <span className="hidden md:inline">{isLoading ? 'Fetching...' : 'Fetch'}</span>
@@ -114,7 +117,8 @@ export const FleetDashboard = (props: any) => {
                                 <button
                                     onClick={downloadAllCoachViews}
                                     disabled={isDownloading || fleetData.length === 0}
-                                    className="px-1.5 md:px-4 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-400 disabled:cursor-not-allowed text-[10px] md:text-xs font-medium flex items-center gap-1"
+                                     aria-label="Download all coach views"
+                                     className="flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-green-600 px-2 text-xs font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-400 sm:px-3"
                                 >
                                     <Download className={`w-3 h-3 ${isDownloading ? 'animate-pulse' : ''}`} />
                                     <span className="hidden md:inline">{downloadProgress ? `Train ${downloadProgress.current}/${downloadProgress.total}` : 'Download All'}</span>
@@ -122,11 +126,11 @@ export const FleetDashboard = (props: any) => {
                          </div>
                      </header>
 
-                       <div className="px-2 md:px-6 py-1.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-[10px] md:text-xs text-slate-500 dark:text-slate-400 flex justify-between items-center flex-wrap gap-2">
-                           <div className="truncate">
+                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 sm:px-4 lg:px-6">
+                            <div className="min-w-0">
                              Critical: {filteredCriticalCount} | Warning: {filteredWarningCount}
                            </div>
-                           <div className="flex gap-1 md:gap-2 items-center flex-wrap">
+                            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
                                <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-[10px] font-medium">
                                    <button onClick={() => setStatusFilter('all')} className={`flex items-center gap-0.5 px-2 py-1 border-r border-slate-300 dark:border-slate-600 transition-colors ${statusFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>All</button>
                                    <button onClick={() => setStatusFilter('critical')} className={`flex items-center gap-0.5 px-2 py-1 border-r border-slate-300 dark:border-slate-600 transition-colors ${statusFilter === 'critical' ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950'}`}>
@@ -147,8 +151,9 @@ export const FleetDashboard = (props: any) => {
                                         </div>
                                        <DropdownMenu>
                                             <DropdownMenuTrigger asChild>
-                                                <button className="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded text-xs font-medium flex items-center gap-1 ml-2">
-                                                    Sort By: {sortBy === 'status' ? 'Status' : sortBy === 'trainset' ? 'Trainset' : 'Wear (Highest First)'}
+                                                 <button className="flex max-w-full items-center gap-1 whitespace-nowrap rounded bg-slate-200 px-2 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-300 sm:px-3">
+                                                     <span className="sm:hidden">Sort: {sortBy === 'status' ? 'Status' : sortBy === 'trainset' ? 'Train' : 'Wear'}</span>
+                                                     <span className="hidden sm:inline">Sort By: {sortBy === 'status' ? 'Status' : sortBy === 'trainset' ? 'Trainset' : 'Wear (Highest First)'}</span>
                                                     <ChevronDown className="w-3 h-3" />
                                                 </button>
                                             </DropdownMenuTrigger>
@@ -165,7 +170,7 @@ export const FleetDashboard = (props: any) => {
                           </div>
                       </div>
 
-                    <main className="flex-1 overflow-x-hidden overflow-y-auto p-2 md:p-6">
+                    <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 lg:p-6">
                           {viewMode === 'trainset' ? (
                               <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-1 md:gap-2 lg:gap-3 xl:gap-4 p-1 md:p-0 w-full">
                                   {(filteredItems as Train[]).map(train => (
@@ -217,7 +222,7 @@ export const FleetDashboard = (props: any) => {
                      </main>
                 </div>
 
-                <div className={`${isMobile ? 'fixed inset-y-0 right-0 w-72 sm:w-80' : 'w-80'} bg-white dark:bg-slate-950 border-l ${isMobile ? 'border-l-0' : 'border-l border-slate-200 dark:border-slate-800'} flex flex-col min-h-screen shadow-xl z-20 transform transition-transform duration-300 ${isMobile && !isSidebarOpen ? 'translate-x-full' : 'translate-x-0'}`}>
+                <div className={`${isMobile ? 'fixed inset-y-0 right-0 w-[min(20rem,88vw)] sm:w-80' : 'w-80 shrink-0'} z-20 flex min-h-screen flex-col border-l bg-white shadow-xl transition-transform duration-300 dark:bg-slate-950 ${isMobile ? 'border-l-0' : 'border-slate-200 dark:border-slate-800'} ${isMobile && !isSidebarOpen ? 'translate-x-full' : 'translate-x-0'}`}>
                     <div className="p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
                         <h2 className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                             <AlertTriangle className="text-rose-500 w-5 h-5" /> Action Required

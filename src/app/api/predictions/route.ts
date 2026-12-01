@@ -1,8 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { MongoClient } from 'mongodb';
-
-const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017';
-const client = new MongoClient(uri);
+import { getDatabase } from '@/lib/mongodb';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -10,10 +7,11 @@ export async function GET(request: NextRequest) {
   const coach_id = searchParams.get('coach_id');
   const wheel_id = searchParams.get('wheel_id');
   const date = searchParams.get('date');
+  const modelNamesOnly = searchParams.get('model_names') === 'true';
+  const excludedModel = searchParams.get('exclude_model');
 
   try {
-    await client.connect();
-    const db = client.db(process.env.MONGODB_DB_NAME || 'FBG');
+    const db = await getDatabase();
     const predictions_collection = db.collection(process.env.MONGODB_PREDICTIONS_COLLECTION || 'Prediction');
 
     let query: any = {};
@@ -21,10 +19,18 @@ export async function GET(request: NextRequest) {
     if (coach_id) query.CoachID = coach_id;
     if (wheel_id) query.WheelID = wheel_id;
 
+    if (modelNamesOnly) {
+      const modelNames = await predictions_collection.distinct('ModelName');
+      return NextResponse.json(
+        modelNames.filter((name): name is string => typeof name === 'string' && name.trim().length > 0).sort()
+      );
+    }
+
     if (wheel_id) {
       // For specific wheel, aggregate by date
+      const wheelQuery = excludedModel ? { ...query, ModelName: { $ne: excludedModel } } : query;
       let pipeline: any[] = [
-        { $match: query },
+        { $match: wheelQuery },
         {
           $addFields: {
             dateOnly: {
@@ -138,7 +144,5 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('Error fetching predictions:', error);
     return NextResponse.json({ error: 'Failed to fetch predictions' }, { status: 500 });
-  } finally {
-    await client.close();
   }
 }

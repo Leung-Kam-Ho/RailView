@@ -26,9 +26,9 @@ const LIMIT_WARNING = 34.0;
 const LIMIT_CRITICAL = 35.0;
 
 export const TrainDetail = (props: any) => {
-    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload } = props;
+    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload } = props;
 
-    const [showMinMax, setShowMinMax] = useState(true);
+    const [showMinMax, setShowMinMax] = useState(false);
     const [showStd, setShowStd] = useState(true);
 
         if (!selectedTrainData) return null;
@@ -40,26 +40,26 @@ export const TrainDetail = (props: any) => {
         const wheelsDown = selectedCoachData?.wheels.filter((w: any) => w.position.includes('D')) || [];
 
         return (
-            <div className="flex min-h-screen w-full bg-slate-50 dark:bg-slate-900 font-sans overflow-x-hidden">
-                <div className="flex-1 flex flex-col min-h-screen w-full relative overflow-x-hidden">
+            <div className="flex min-h-screen w-full min-w-0 bg-slate-50 font-sans dark:bg-slate-900 overflow-x-hidden">
+                <div className="relative flex min-h-screen min-w-0 w-full flex-1 flex-col overflow-x-hidden">
                     
-                    <header className="bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 px-3 md:px-6 py-2 md:py-4 flex items-center gap-1 md:gap-4 shadow-sm z-10 flex-wrap w-full">
+                    <header className="z-10 flex w-full min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:gap-4 sm:px-4 md:px-6 md:py-4">
                         <button 
                             onClick={() => setView('FLEET')}
                             className="p-1.5 md:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 transition-colors"
                         >
                             <ArrowLeft className="w-4 h-4 md:w-5 md:h-5" />
                         </button>
-                        <div className="flex items-center gap-0.5 md:gap-1 text-[10px] md:text-xs text-slate-500 dark:text-slate-400 min-w-0 flex-1">
+                        <div className="flex min-w-0 flex-1 items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                             <span className="hover:text-indigo-600 cursor-pointer truncate" onClick={() => setView('FLEET')}>Fleet</span>
                             <ChevronRight className="w-2 h-2 md:w-3 md:h-3 flex-shrink-0" />
                             <span className="font-bold text-slate-800 dark:text-slate-200 text-xs md:text-sm md:text-base truncate">{selectedTrainId}</span>
                         </div>
-                        <div className="ml-auto flex gap-1 md:gap-2 items-center flex-wrap">
+                        <div className="ml-auto flex w-full min-w-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
                             <Popover>
                                 <PopoverTrigger asChild>
                                     <button
-                                        className="flex items-center gap-2 px-2 md:px-3 py-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs md:text-sm"
+                                         className="flex h-9 min-w-0 max-w-full items-center gap-2 truncate rounded-lg border border-slate-200 bg-white px-2 text-xs hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 sm:px-3 sm:text-sm"
                                     >
                                         <CalendarIcon className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                                         {selectedDate ? format(selectedDate, 'PPP') : 'Pick a date'}
@@ -79,7 +79,7 @@ export const TrainDetail = (props: any) => {
                             
                             <button
                                 onClick={() => setSelectedDate(new Date())}
-                                className="px-1.5 md:px-3 py-1 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-[10px] md:text-xs font-medium"
+                                 className="h-9 whitespace-nowrap rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
                             >
                                 Today
                             </button>
@@ -91,24 +91,24 @@ export const TrainDetail = (props: any) => {
                         </div>
                     </header>
 
-                    <main className="flex-1 overflow-y-auto p-6">
-                        <section className="mb-8">
-                            <div className="flex justify-between items-end mb-3">
-                                <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    <main className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6">
+                        <section className="mb-5 sm:mb-8">
+                            <div className="mb-3 flex min-w-0 items-end justify-between">
+                                <h3 className="min-w-0 break-words text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-sm">
                                     {formationString}
                                 </h3>
                             </div>
-                             <div className="flex gap-1 md:gap-2 overflow-x-auto pb-4 md:pb-6 pt-2 px-2">
+                             <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain px-2 pb-4 pt-2 sm:gap-2 md:pb-6">
                                 {selectedTrainData.coaches.map((coach: any, index: number) => {
                                     const isUnitCoupler = index === 2 || index === 5;
                                     const isLast = index === 8;
 
                                     return (
-                                        <div className="flex items-center" key={coach.id}>
+                                        <div className="flex shrink-0 items-center" key={coach.id}>
                                              <button
                                                  onClick={() => setSelectedCoachId(coach.id)}
                                                  className={`
-                                                     flex-1 min-w-[48px] xs:min-w-[56px] sm:min-w-[64px] md:min-w-[80px] h-16 xs:h-18 sm:h-20 md:h-24 rounded-lg border-2 transition-all flex flex-col items-center justify-center gap-0.5 md:gap-2 relative
+                                                      flex h-16 min-w-[56px] flex-col items-center justify-center gap-1 rounded-lg border-2 transition-all relative xs:h-20 sm:h-20 sm:min-w-[68px] md:h-24 md:min-w-[80px] md:gap-2
                                                      ${selectedCoachId === coach.id 
                                                          ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 shadow-lg scale-105 z-10' 
                                                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow'}
@@ -136,12 +136,12 @@ export const TrainDetail = (props: any) => {
                             </div>
                         </section>
 
-                          <section id="coach-detail-section" className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 md:p-8 flex-1 overflow-y-auto flex flex-col">
-                              <div className="flex justify-between items-start mb-8">
-                                  <div className="flex items-center gap-4">
-                                      <div>
-                                           <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-slate-200">Coach {selectedCoachId} - Wheel Arrangement</h2>
-                                          <p className="text-slate-400 dark:text-slate-500 text-sm">{wheelViewMode === 'compact' ? 'Select a wheel to view detailed wear analysis' : 'All wheel wear trends'}</p>
+                          <section id="coach-detail-section" className="flex min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-4 lg:p-8">
+                              <div className="mb-5 flex min-w-0 flex-col gap-4 xl:mb-8 xl:flex-row xl:items-start xl:justify-between">
+                                  <div className="flex min-w-0 flex-col gap-3">
+                                      <div className="min-w-0">
+                                           <h2 className="text-base font-bold text-slate-800 dark:text-slate-200 sm:text-lg md:text-xl">Coach {selectedCoachId} - Wheel Arrangement</h2>
+                                          <p className="text-xs text-slate-400 dark:text-slate-500 sm:text-sm">{wheelViewMode === 'compact' ? 'Select a wheel to view detailed wear analysis' : 'All wheel wear trends'}</p>
                                       </div>
                                        <Tabs value={wheelViewMode} onValueChange={(value) => setWheelViewMode(value as 'compact' | 'detail')}>
                                            <TabsList>
@@ -149,8 +149,8 @@ export const TrainDetail = (props: any) => {
                                                <TabsTrigger value="detail">Detail</TabsTrigger>
                                            </TabsList>
                                        </Tabs>
-                                       <div className="flex items-center gap-4">
-                                           <div className="flex items-center space-x-2 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                                            <div className="flex items-center space-x-2 rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800 sm:px-3">
                                                <input 
                                                    type="checkbox" 
                                                    id="showMinMax" 
@@ -162,7 +162,7 @@ export const TrainDetail = (props: any) => {
                                                    Show Min/Max
                                                </label>
                                            </div>
-                                           <div className="flex items-center space-x-2 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                                            <div className="flex items-center space-x-2 rounded-lg border border-slate-200 bg-slate-100 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800 sm:px-3">
                                                <input 
                                                    type="checkbox" 
                                                    id="showStd" 
@@ -174,10 +174,11 @@ export const TrainDetail = (props: any) => {
                                                    Show Std Dev
                                                </label>
                                            </div>
-                                           <DropdownMenu>
-                                               <DropdownMenuTrigger asChild>
-                                                   <button className="px-3 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded text-xs font-medium flex items-center gap-1">
-                                                       Sample Rate: {sampleRate}
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                     <button className="flex items-center gap-1 whitespace-nowrap rounded bg-slate-200 px-2 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-300 sm:px-3">
+                                                        <span className="sm:hidden">Sample: {sampleRate}</span>
+                                                        <span className="hidden sm:inline">Sample Rate: {sampleRate}</span>
                                                        <ChevronDown className="w-3 h-3" />
                                                    </button>
                                                </DropdownMenuTrigger>
@@ -188,32 +189,54 @@ export const TrainDetail = (props: any) => {
                                                        <DropdownMenuRadioItem value="7">7 days</DropdownMenuRadioItem>
                                                        <DropdownMenuRadioItem value="15">15 days</DropdownMenuRadioItem>
                                                        <DropdownMenuRadioItem value="30">30 days</DropdownMenuRadioItem>
-                                                   </DropdownMenuRadioGroup>
-                                               </DropdownMenuContent>
-                                           </DropdownMenu>
-                                       </div>
+                                                </DropdownMenuRadioGroup>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <button
+                                                    disabled={modelNames.length === 0}
+                                                    aria-label={excludedModelName ? `Hide model ${excludedModelName}` : 'Show all models'}
+                                                    className="flex min-w-0 max-w-full items-center gap-1 rounded bg-slate-200 px-2 py-1.5 text-xs font-medium text-slate-700 disabled:cursor-wait disabled:opacity-60 dark:bg-slate-700 dark:text-slate-300 sm:px-3"
+                                                >
+                                                    <span className="truncate">{excludedModelName ? `Hidden: ${excludedModelName}` : 'Hide model: None'}</span>
+                                                    <ChevronDown className="h-3 w-3 shrink-0" />
+                                                </button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
+                                                <DropdownMenuRadioGroup
+                                                    value={excludedModelName || '__show_all_models__'}
+                                                    onValueChange={(value) => setExcludedModelName(value === '__show_all_models__' ? '' : value)}
+                                                >
+                                                    <DropdownMenuRadioItem value="__show_all_models__">Show all models</DropdownMenuRadioItem>
+                                                    {modelNames.map((modelName: string) => (
+                                                        <DropdownMenuRadioItem key={modelName} value={modelName}>
+                                                            Hide {modelName}
+                                                        </DropdownMenuRadioItem>
+                                                    ))}
+                                                </DropdownMenuRadioGroup>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </div>
                                    </div>
 
-                                      <div className="flex flex-col sm:flex-row flex-wrap gap-2 md:gap-4 text-[10px] md:text-xs">
+                                       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] sm:gap-4 sm:text-xs xl:justify-end">
                                           <div className="flex items-center gap-1 md:gap-2 min-w-0">
                                               <div className="w-2 h-2 md:w-3 md:h-3 bg-slate-200 dark:bg-slate-700 rounded border border-slate-300 dark:border-slate-600 flex-shrink-0"></div>
                                               <span className="text-slate-500 dark:text-slate-400 truncate">
-                                                <span className="hidden sm:inline">Healthy (&lt;{LIMIT_WARNING}mm)</span>
-                                                <span className="sm:hidden">Hlt;{LIMIT_WARNING}</span>
+                                                 <span>Healthy (&lt;{LIMIT_WARNING}mm)</span>
                                               </span>
                                           </div>
                                           <div className="flex items-center gap-1 md:gap-2 min-w-0">
                                               <div className="w-2 h-2 md:w-3 md:h-3 bg-amber-100 dark:bg-amber-950 rounded border border-amber-500 dark:border-amber-700 flex-shrink-0"></div>
                                               <span className="text-slate-500 dark:text-slate-400 truncate">
-                                                <span className="hidden sm:inline">Warning (&gt;{LIMIT_WARNING}mm)</span>
-                                                <span className="sm:hidden">Wgt;{LIMIT_WARNING}</span>
+                                                 <span>Warning (&gt;{LIMIT_WARNING}mm)</span>
                                               </span>
                                           </div>
                                           <div className="flex items-center gap-1 md:gap-2 min-w-0">
                                               <div className="w-2 h-2 md:w-3 md:h-3 bg-rose-100 dark:bg-rose-950 rounded border border-rose-600 dark:border-rose-700 flex-shrink-0"></div>
                                               <span className="text-slate-500 dark:text-slate-400 truncate">
-                                                <span className="hidden sm:inline">Critical (&gt;{LIMIT_CRITICAL}mm)</span>
-                                                <span className="sm:hidden">Cgt;{LIMIT_CRITICAL}</span>
+                                                 <span>Critical (&gt;{LIMIT_CRITICAL}mm)</span>
                                               </span>
                                           </div>
                                       </div>
@@ -221,7 +244,7 @@ export const TrainDetail = (props: any) => {
                               </div>
 
                               {wheelViewMode === 'compact' ? (
-                                  <div className="relative w-full max-w-4xl mx-auto">
+                                   <div className="relative mx-auto w-full max-w-4xl pl-8 sm:pl-12">
                                       <div className="absolute top-1/2 left-0 w-full h-20 md:h-32 -translate-y-1/2 flex flex-col justify-between pointer-events-none">
                                           <div className="w-full h-1 md:h-2 bg-slate-100 dark:bg-slate-800 rounded-full"></div>
                                           <div className="w-full h-1 md:h-2 bg-slate-100 dark:bg-slate-800 rounded-full"></div>
@@ -241,11 +264,11 @@ export const TrainDetail = (props: any) => {
                                           })}
                                       </div>
 
-                                      <div className="absolute -left-4 xs:-left-6 md:-left-12 top-1 md:top-4 text-[8px] xs:text-[9px] md:text-xs font-bold text-slate-400 dark:text-slate-500">UP SIDE</div>
-                                      <div className="absolute -left-5 xs:-left-7 md:-left-16 bottom-1 md:bottom-4 text-[8px] xs:text-[9px] md:text-xs font-bold text-slate-400 dark:text-slate-500">DOWN SIDE</div>
+                                      <div className="absolute left-0 top-1 whitespace-nowrap text-[8px] font-bold text-slate-400 dark:text-slate-500 sm:text-[9px] md:top-4 md:text-xs">UP SIDE</div>
+                                      <div className="absolute bottom-1 left-0 whitespace-nowrap text-[8px] font-bold text-slate-400 dark:text-slate-500 sm:text-[9px] md:bottom-4 md:text-xs">DOWN SIDE</div>
                                   </div>
                              ) : (
-                                  <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 p-1 flex-1 min-h-0">
+                                   <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 p-1 min-h-0 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                                      {selectedCoachData?.wheels.sort((a: any, b: any) => {
                                          const aIsU = a.position.includes('U');
                                          const bIsU = b.position.includes('U');
@@ -255,7 +278,7 @@ export const TrainDetail = (props: any) => {
                                          const bNum = parseInt(b.position);
                                          return aNum - bNum;
                                      }).map((wheel: any) => (
-                                             <div key={wheel.id} className="bg-slate-50 dark:bg-slate-800 pl-1 pt-3 md:pt-4 pr-1 pb-3 md:pb-4 rounded-lg border border-slate-200 dark:border-slate-700 flex flex-col h-full min-h-[200px]">
+                                              <div key={wheel.id} className="flex h-full min-h-[220px] min-w-0 flex-col rounded-lg border border-slate-200 bg-slate-50 px-1 py-3 dark:border-slate-700 dark:bg-slate-800 sm:min-h-[240px] md:p-4">
                                               <div className="flex items-center justify-center gap-1 md:gap-2 mb-2">
                                                   <div className="text-xs md:text-sm font-bold">{wheel.position}</div>
                                                   <StatusIndicator status={wheel.status} size="sm" />
@@ -265,7 +288,7 @@ export const TrainDetail = (props: any) => {
                                                       </div>
                                                   )}
                                               </div>
-                                                <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+                                                <div className="flex min-h-[170px] w-full min-w-0 flex-1 items-center justify-center sm:min-h-[190px]">
                                                    {(wheelTrends[wheel.id] && wheelTrends[wheel.id].length > 0) ? (
                                                         <ResponsiveContainer width="95%" height="95%">
                                                               <ComposedChart data={wheelTrends[wheel.id]} margin={{ top: 1, right: 1, left: 1, bottom: 1 }}>
@@ -374,30 +397,30 @@ export const TrainDetail = (props: any) => {
                 </div>
 
                  {selectedWheel && (
-                      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-2">
-                          <div className="bg-white dark:bg-slate-900 rounded-xl md:rounded-2xl shadow-2xl w-[95vw] md:w-[90vw] h-[95vh] md:h-[85vh] flex flex-col overflow-hidden animate-in fade-in-95 duration-300">
+                       <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-2 backdrop-blur-sm sm:p-4">
+                           <div className="flex h-[calc(100dvh-1rem)] max-h-[56rem] w-[calc(100vw-1rem)] max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl animate-in fade-in-95 duration-300 dark:bg-slate-900 sm:h-[85vh] sm:w-[90vw] sm:rounded-2xl">
                             
-                            <div className="p-4 md:p-6 border-b border-slate-100 dark:border-slate-800 flex justify-between items-start bg-slate-50 dark:bg-slate-900/50">
+                             <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-900/50 sm:p-4 md:p-6">
                                 <div>
                                     <div className="flex items-center gap-3 mb-1">
-                                        <span className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold px-2 py-1 rounded">
+                                         <span className="whitespace-nowrap rounded bg-slate-200 px-2 py-1 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300 sm:text-xs">
                                             {selectedTrainId} / {selectedCoachId}
                                         </span>
-                                        <h2 className="text-xl md:text-2xl font-bold text-slate-800 dark:text-slate-200">Wheel Position {selectedWheel.position}</h2>
+                                         <h2 className="text-base font-bold text-slate-800 dark:text-slate-200 sm:text-xl md:text-2xl">Wheel Position {selectedWheel.position}</h2>
                                     </div>
-                                     <p className="text-slate-500 dark:text-slate-400 text-xs md:text-sm">Current Wear Value: <strong className="text-slate-800 dark:text-slate-200">{selectedWheel.currentVal} mm</strong></p>
+                                     <p className="text-xs text-slate-500 dark:text-slate-400 sm:text-sm">Current Wear Value: <strong className="text-slate-800 dark:text-slate-200">{selectedWheel.currentVal} mm</strong></p>
                                 </div>
                                 <button onClick={closeWheelModal} className="p-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-full transition-colors">
                                     <X className="text-slate-500 dark:text-slate-400" />
                                 </button>
                             </div>
 
-                             <div className="flex-1 p-4 md:p-6 flex flex-col min-h-0">
-                                <div className="flex justify-between items-center mb-4">
-                                     <h3 className="text-sm md:text-base font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                              <div className="flex min-h-0 flex-1 flex-col p-3 sm:p-4 md:p-6">
+                                 <div className="mb-3 flex flex-col items-start justify-between gap-3 sm:mb-4 sm:flex-row sm:items-center">
+                                      <h3 className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 sm:text-sm md:text-base">
                                          <Activity className="w-3 h-3 md:w-4 md:h-4 text-indigo-500" /> Wear Level Trend Analysis
                                      </h3>
-                                      <div className="flex flex-wrap gap-2 md:gap-4 text-xs text-slate-500 dark:text-slate-400">
+                                       <div className="flex flex-wrap gap-x-3 gap-y-2 text-[10px] text-slate-500 dark:text-slate-400 sm:gap-4 sm:text-xs">
                                          <div className="flex items-center gap-1">
                                              <div className="w-3 h-1 bg-rose-500"></div> Condemning Limit ({LIMIT_CRITICAL}mm)
                                          </div>
@@ -410,7 +433,7 @@ export const TrainDetail = (props: any) => {
                                      </div>
                                 </div>
 
-                                 <div className="flex-1 w-full min-h-0 border border-slate-100 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-black/20 p-4">
+                                  <div className="min-h-[240px] w-full min-w-0 flex-1 rounded-xl border border-slate-100 bg-slate-50/50 p-2 dark:border-slate-800 dark:bg-black/20 sm:min-h-[300px] sm:p-4">
                                      {(wheelTrends[selectedWheel.id] && wheelTrends[selectedWheel.id].length > 0) ? (
                                           <ResponsiveContainer width="100%" height="100%">
                                               <ComposedChart data={wheelTrends[selectedWheel.id]} margin={{ top: 10, right: 40, left: 10, bottom: 10 }}>
@@ -524,8 +547,8 @@ export const TrainDetail = (props: any) => {
                                      )}
                                  </div>
                                 
-                                 <div className="mt-2 md:mt-4 bg-indigo-50 dark:bg-indigo-950/40 p-3 md:p-4 rounded-lg border border-indigo-100 dark:border-indigo-900 flex gap-2 md:gap-4 items-start">
-                                    <Info className="text-indigo-600 dark:text-indigo-400 w-5 h-5 mt-0.5" />
+                                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-indigo-100 bg-indigo-50 p-3 dark:border-indigo-900 dark:bg-indigo-950/40 sm:mt-4 sm:gap-4 sm:p-4">
+                                     <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400 sm:h-5 sm:w-5" />
                                      <div className="text-xs md:text-sm text-slate-700 dark:text-slate-300">
                                         <strong>Analysis Insight:</strong> 
                                         {selectedWheel.status === 'healthy' 
