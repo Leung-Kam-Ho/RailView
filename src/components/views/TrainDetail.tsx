@@ -462,16 +462,28 @@ export const TrainDetail = (props: any) => {
                                          <Activity className="w-3 h-3 md:w-4 md:h-4 text-indigo-500" /> Wear Level Trend Analysis
                                      </h3>
                                        <div className="flex flex-wrap gap-x-3 gap-y-2 text-[10px] text-slate-500 dark:text-slate-400 sm:gap-4 sm:text-xs">
-                                         <div className="flex items-center gap-1">
-                                             <div className="w-3 h-1 bg-rose-500"></div> Condemning Limit ({LIMIT_CRITICAL}mm)
-                                         </div>
+                                          {modelComparisonMode ? <>
+                                              {modelNames.map((modelName: string) => (
+                                                  <div key={modelName} className="flex items-center gap-1.5">
+                                                      <span className="h-2 w-3 shrink-0 rounded-full" style={{ backgroundColor: getModelColor(modelName) }} />
+                                                      <span className="max-w-36 truncate">{modelName}</span>
+                                                  </div>
+                                              ))}
+                                              <div className="flex items-center gap-1.5">
+                                                  <span className="h-0.5 w-3 shrink-0 bg-green-500" /> Actual SH
+                                              </div>
+                                          </> : <>
+                                          <div className="flex items-center gap-1">
+                                              <div className="w-3 h-1 bg-rose-500"></div> Condemning Limit ({LIMIT_CRITICAL}mm)
+                                          </div>
                                          <div className="flex items-center gap-1">
                                              <div className="w-3 h-1 bg-amber-500"></div> Warning Limit ({LIMIT_WARNING}mm)
                                          </div>
-                                         <div className="flex items-center gap-1">
-                                             <div className="w-3 h-1 bg-green-500"></div> Actual SH
-                                         </div>
-                                     </div>
+                                          <div className="flex items-center gap-1">
+                                              <div className="w-3 h-1 bg-green-500"></div> Actual SH
+                                          </div>
+                                          </>}
+                                       </div>
                                 </div>
 
                                   <div className="min-h-[240px] w-full min-w-0 flex-1 rounded-xl border border-slate-100 bg-slate-50/50 p-2 dark:border-slate-800 dark:bg-black/20 sm:min-h-[300px] sm:p-4">
