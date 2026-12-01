@@ -146,7 +146,7 @@ export const TrainDetail = (props: any) => {
                                   <div className="flex min-w-0 flex-col gap-3">
                                       <div className="min-w-0">
                                            <h2 className="text-base font-bold text-slate-800 dark:text-slate-200 sm:text-lg md:text-xl">Coach {selectedCoachId} - Wheel Arrangement</h2>
-                                          <p className="text-xs text-slate-400 dark:text-slate-500 sm:text-sm">{wheelViewMode === 'compact' ? 'Select a wheel to view detailed wear analysis' : 'All wheel wear trends'}</p>
+                                          <p className="text-xs text-slate-400 dark:text-slate-500 sm:text-sm">{modelComparisonMode ? 'Daily average prediction by model' : wheelViewMode === 'compact' ? 'Select a wheel to view detailed wear analysis' : 'All wheel wear trends'}</p>
                                       </div>
                                        <Tabs value={wheelViewMode} onValueChange={(value) => setWheelViewMode(value as 'compact' | 'detail')}>
                                            <TabsList>
