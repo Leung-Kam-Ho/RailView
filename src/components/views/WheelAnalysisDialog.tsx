@@ -26,6 +26,11 @@ interface WheelAnalysisDialogProps {
     onSelectWheel: (wheel: WheelAnalysisResult) => void;
 }
 
+interface AnalysisDisplayRow extends WheelAnalysisResult {
+    rowKey: string;
+    label: string;
+}
+
 const formatPercent = (value: number | null) =>
     value === null ? '—' : `${(value * 100).toFixed(1)}%`;
 
@@ -52,15 +57,76 @@ export const WheelAnalysisDialog = ({
 }: WheelAnalysisDialogProps) => {
     const [search, setSearch] = useState('');
     const [activeTab, setActiveTab] = useState<'warning-f1' | 'tolerance'>('warning-f1');
+    const [scope, setScope] = useState<'wheel' | 'trainset'>('wheel');
+    const [selectedTrainsetId, setSelectedTrainsetId] = useState('');
+
+    const displayResults = useMemo<AnalysisDisplayRow[]>(() => {
+        if (scope === 'wheel') {
+            return results.map(row => ({
+                ...row,
+                rowKey: `${row.trainId}-${row.coachId}-${row.wheelId}`,
+                label: `${row.trainId} / ${row.coachId} · ${row.wheelId}`
+            }));
+        }
+
+        const byTrainset = new Map<string, AnalysisDisplayRow>();
+        results.forEach(row => {
+            let trainset = byTrainset.get(row.trainId);
+            if (!trainset) {
+                trainset = {
+                    rowKey: row.trainId,
+                    label: row.trainId,
+                    trainId: row.trainId,
+                    coachId: '',
+                    wheelId: '',
+                    pairedDays: 0,
+                    withinToleranceDays: 0,
+                    withinToleranceRate: null,
+                    truePositive: 0,
+                    falsePositive: 0,
+                    falseNegative: 0,
+                    trueNegative: 0,
+                    f1Score: null
+                };
+                byTrainset.set(row.trainId, trainset);
+            }
+            trainset.pairedDays += row.pairedDays;
+            trainset.withinToleranceDays += row.withinToleranceDays;
+            trainset.truePositive += row.truePositive;
+            trainset.falsePositive += row.falsePositive;
+            trainset.falseNegative += row.falseNegative;
+            trainset.trueNegative += row.trueNegative;
+        });
+
+        return [...byTrainset.values()].map(row => {
+            const f1Denominator = 2 * row.truePositive + row.falsePositive + row.falseNegative;
+            return {
+                ...row,
+                f1Score: f1Denominator === 0 ? null : (2 * row.truePositive) / f1Denominator,
+                withinToleranceRate: row.pairedDays === 0 ? null : row.withinToleranceDays / row.pairedDays
+            };
+        });
+    }, [results, scope]);
 
     const filteredResults = useMemo(() => {
         const term = search.trim().toLowerCase();
-        return results
-            .filter(row => !term || `${row.trainId} ${row.coachId} ${row.wheelId}`.toLowerCase().includes(term))
-            .sort((a, b) => activeTab === 'warning-f1'
-                ? (b.f1Score ?? -1) - (a.f1Score ?? -1)
-                : (b.withinToleranceRate ?? -1) - (a.withinToleranceRate ?? -1));
-    }, [results, search, activeTab]);
+        return displayResults
+            .filter(row => !term || `${row.trainId} ${row.label}`.toLowerCase().includes(term))
+            .sort((a, b) => {
+                if (scope === 'trainset') {
+                    const aMetric = activeTab === 'warning-f1' ? a.f1Score : a.withinToleranceRate;
+                    const bMetric = activeTab === 'warning-f1' ? b.f1Score : b.withinToleranceRate;
+                    return (aMetric ?? Number.POSITIVE_INFINITY) - (bMetric ?? Number.POSITIVE_INFINITY);
+                }
+                return activeTab === 'warning-f1'
+                    ? (b.f1Score ?? -1) - (a.f1Score ?? -1)
+                    : (b.withinToleranceRate ?? -1) - (a.withinToleranceRate ?? -1);
+            });
+    }, [displayResults, search, activeTab, scope]);
+
+    const selectedTrainset = scope === 'trainset'
+        ? displayResults.find(row => row.trainId === selectedTrainsetId) ?? filteredResults[0]
+        : undefined;
 
     const confusionCounts = useMemo(() => ({
         truePositive: results.reduce((sum, row) => sum + row.truePositive, 0),
@@ -133,8 +199,27 @@ export const WheelAnalysisDialog = ({
                         </button>
                     </div>
 
+                    <div className="mb-4 flex w-full max-w-sm rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-950" role="group" aria-label="Group results by">
+                        <button
+                            type="button"
+                            aria-pressed={scope === 'wheel'}
+                            onClick={() => setScope('wheel')}
+                            className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${scope === 'wheel' ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                        >
+                            By wheel
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={scope === 'trainset'}
+                            onClick={() => setScope('trainset')}
+                            className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${scope === 'trainset' ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}`}
+                        >
+                            By trainset
+                        </button>
+                    </div>
+
                     <div className="mb-4 grid grid-cols-2 gap-2 sm:mb-6 sm:grid-cols-4 sm:gap-3">
-                        <SummaryCard label="Wheels analyzed" value={results.length.toLocaleString()} />
+                        <SummaryCard label={scope === 'wheel' ? 'Wheels analyzed' : 'Trainsets analyzed'} value={displayResults.length.toLocaleString()} />
                         <SummaryCard label="Paired days" value={pairedDays.toLocaleString()} />
                         <SummaryCard
                             label={activeTab === 'warning-f1' ? 'Overall F1' : 'Match rate'}
@@ -148,41 +233,24 @@ export const WheelAnalysisDialog = ({
                         />
                     </div>
 
-                    {activeTab === 'warning-f1' && (
-                        <section aria-labelledby="confusion-matrix-title" className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950 sm:mb-6 sm:p-5">
-                            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-                                <div>
-                                    <h3 id="confusion-matrix-title" className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">
-                                        Overall confusion matrix
-                                    </h3>
-                                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">
-                                        Positive = warning status at or above {warningThreshold} mm · pooled across all same-day wheel pairs
-                                    </p>
-                                </div>
-                                <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actual rows · Predicted columns</div>
-                            </div>
-                            <div className="grid grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)] sm:gap-2">
-                                <div />
-                                <div className="flex min-h-10 items-center justify-center rounded-lg px-1 text-center text-[10px] font-semibold text-slate-600 dark:text-slate-300 sm:text-xs">
-                                    Predicted: not warning
-                                </div>
-                                <div className="flex min-h-10 items-center justify-center rounded-lg px-1 text-center text-[10px] font-semibold text-slate-600 dark:text-slate-300 sm:text-xs">
-                                    Predicted: warning
-                                </div>
-
-                                <div className="flex items-center pr-1 text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300 sm:text-xs">
-                                    Actual: not warning
-                                </div>
-                                <ConfusionCell label="True Negative (TN)" value={confusionCounts.trueNegative} tone="slate" />
-                                <ConfusionCell label="False Positive (FP)" value={confusionCounts.falsePositive} tone="rose" />
-
-                                <div className="flex items-center pr-1 text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300 sm:text-xs">
-                                    Actual: warning
-                                </div>
-                                <ConfusionCell label="False Negative (FN)" value={confusionCounts.falseNegative} tone="amber" />
-                                <ConfusionCell label="True Positive (TP)" value={confusionCounts.truePositive} tone="emerald" />
-                            </div>
-                        </section>
+                    {activeTab === 'warning-f1' && scope === 'wheel' && (
+                        <ConfusionMatrix
+                            title="Overall confusion matrix"
+                            subtitle={`Positive = warning status at or above ${warningThreshold} mm · pooled across all same-day wheel pairs`}
+                            counts={confusionCounts}
+                        />
+                    )}
+                    {activeTab === 'warning-f1' && scope === 'trainset' && selectedTrainset && (
+                        <div>
+                            <ConfusionMatrix
+                                title={`Trainset ${selectedTrainset.trainId} confusion matrix`}
+                                subtitle={`Positive = warning status at or above ${warningThreshold} mm · pooled across this trainset's same-day wheel pairs`}
+                                counts={selectedTrainset}
+                            />
+                            <p className="-mt-3 mb-5 text-[11px] text-slate-500 dark:text-slate-400 sm:mb-6">
+                                Showing the lowest-F1 trainset first. Select a trainset in the table to view its matrix.
+                            </p>
+                        </div>
                     )}
 
                     <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -193,7 +261,7 @@ export const WheelAnalysisDialog = ({
                                 type="search"
                                 value={search}
                                 onChange={event => setSearch(event.target.value)}
-                                placeholder="Filter by train, coach, or wheel"
+                                placeholder={scope === 'wheel' ? 'Filter by train, coach, or wheel' : 'Filter by trainset'}
                                 aria-label="Filter analysis results"
                                 className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                             />
@@ -224,7 +292,8 @@ export const WheelAnalysisDialog = ({
                           </DropdownMenu>
                         </div>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {filteredResults.length.toLocaleString()} of {results.length.toLocaleString()} wheels
+                            {filteredResults.length.toLocaleString()} of {displayResults.length.toLocaleString()} {scope === 'wheel' ? 'wheels' : 'trainsets'}
+                            {scope === 'trainset' && activeTab === 'warning-f1' ? ' · Lowest F1 first' : ''}
                         </p>
                     </div>
 
@@ -247,7 +316,7 @@ export const WheelAnalysisDialog = ({
                                 ? excludedModel
                                     ? `No same-day pairs remain after hiding “${excludedModel}”. Choose Show all models or hide a different model.`
                                     : 'No same-day measurement and prediction pairs were found in the analysis period.'
-                                : 'No wheels match this filter.'}
+                                : `No ${scope === 'wheel' ? 'wheels' : 'trainsets'} match this filter.`}
                         </div>
                     ) : (
                         <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
@@ -255,7 +324,7 @@ export const WheelAnalysisDialog = ({
                                 <thead className="sticky top-0 bg-slate-100 text-[11px] uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                                     {activeTab === 'warning-f1' ? (
                                         <tr>
-                                            <th className="px-3 py-3 font-semibold">Wheel</th>
+                                            <th className="px-3 py-3 font-semibold">{scope === 'wheel' ? 'Wheel' : 'Trainset'}</th>
                                             <th className="px-3 py-3 text-right font-semibold">Paired days</th>
                                             <th className="px-3 py-3 text-right font-semibold">±{matchTolerance.toFixed(2)} mm</th>
                                             <th className="px-3 py-3 text-right font-semibold">TP</th>
@@ -266,7 +335,7 @@ export const WheelAnalysisDialog = ({
                                         </tr>
                                     ) : (
                                         <tr>
-                                            <th className="px-3 py-3 font-semibold">Wheel</th>
+                                            <th className="px-3 py-3 font-semibold">{scope === 'wheel' ? 'Wheel' : 'Trainset'}</th>
                                             <th className="px-3 py-3 text-right font-semibold">Paired days</th>
                                             <th className="px-3 py-3 text-right font-semibold">Within ±{matchTolerance.toFixed(2)} mm</th>
                                             <th className="px-3 py-3 text-right font-semibold">Outside tolerance</th>
@@ -276,20 +345,32 @@ export const WheelAnalysisDialog = ({
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                     {filteredResults.map(row => (
-                                        <tr key={`${row.trainId}-${row.coachId}-${row.wheelId}`} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                                        <tr key={row.rowKey} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/60">
                                             <td className="whitespace-nowrap px-3 py-3 font-medium">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onSelectWheel(row)}
-                                                    aria-label={`Open train ${row.trainId}, coach ${row.coachId}, wheel ${row.wheelId}`}
-                                                    className="rounded text-left text-slate-900 underline decoration-transparent underline-offset-2 transition hover:text-indigo-700 hover:decoration-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100 dark:hover:text-indigo-300"
-                                                >
-                                                    <span>{row.trainId}</span>
-                                                    <span className="mx-1 text-slate-400">/</span>
-                                                    <span>{row.coachId}</span>
-                                                    <span className="mx-1 text-slate-400">·</span>
-                                                    <span className="font-mono">{row.wheelId}</span>
-                                                </button>
+                                                {scope === 'wheel' ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onSelectWheel(row)}
+                                                        aria-label={`Open train ${row.trainId}, coach ${row.coachId}, wheel ${row.wheelId}`}
+                                                        className="rounded text-left text-slate-900 underline decoration-transparent underline-offset-2 transition hover:text-indigo-700 hover:decoration-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100 dark:hover:text-indigo-300"
+                                                    >
+                                                        <span>{row.trainId}</span>
+                                                        <span className="mx-1 text-slate-400">/</span>
+                                                        <span>{row.coachId}</span>
+                                                        <span className="mx-1 text-slate-400">·</span>
+                                                        <span className="font-mono">{row.wheelId}</span>
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setSelectedTrainsetId(row.trainId)}
+                                                        aria-pressed={selectedTrainset?.trainId === row.trainId}
+                                                        aria-label={`Show confusion matrix for trainset ${row.trainId}`}
+                                                        className={`rounded font-semibold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${selectedTrainset?.trainId === row.trainId ? 'text-indigo-700 decoration-indigo-500 dark:text-indigo-300' : 'text-slate-900 decoration-transparent hover:text-indigo-700 hover:decoration-indigo-500 dark:text-slate-100 dark:hover:text-indigo-300'}`}
+                                                    >
+                                                        {row.trainId}
+                                                    </button>
+                                                )}
                                             </td>
                                             {activeTab === 'warning-f1' ? <>
                                                 <td className="px-3 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{row.pairedDays}</td>
@@ -342,6 +423,47 @@ const SummaryCard = ({ label, value }: { label: string; value: string }) => (
         <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 sm:text-xs">{label}</p>
         <p className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100 sm:text-2xl">{value}</p>
     </div>
+);
+
+const ConfusionMatrix = ({
+    title,
+    subtitle,
+    counts
+}: {
+    title: string;
+    subtitle: string;
+    counts: Pick<WheelAnalysisResult, 'truePositive' | 'falsePositive' | 'falseNegative' | 'trueNegative'>;
+}) => (
+    <section aria-label={title} className="mb-5 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base">{title}</h3>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 sm:text-xs">{subtitle}</p>
+            </div>
+            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Actual rows · Predicted columns</div>
+        </div>
+        <div className="grid grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-1.5 sm:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)] sm:gap-2">
+            <div />
+            <div className="flex min-h-10 items-center justify-center rounded-lg px-1 text-center text-[10px] font-semibold text-slate-600 dark:text-slate-300 sm:text-xs">
+                Predicted: not warning
+            </div>
+            <div className="flex min-h-10 items-center justify-center rounded-lg px-1 text-center text-[10px] font-semibold text-slate-600 dark:text-slate-300 sm:text-xs">
+                Predicted: warning
+            </div>
+
+            <div className="flex items-center pr-1 text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300 sm:text-xs">
+                Actual: not warning
+            </div>
+            <ConfusionCell label="True Negative (TN)" value={counts.trueNegative} tone="slate" />
+            <ConfusionCell label="False Positive (FP)" value={counts.falsePositive} tone="rose" />
+
+            <div className="flex items-center pr-1 text-[10px] font-semibold leading-tight text-slate-600 dark:text-slate-300 sm:text-xs">
+                Actual: warning
+            </div>
+            <ConfusionCell label="False Negative (FN)" value={counts.falseNegative} tone="amber" />
+            <ConfusionCell label="True Positive (TP)" value={counts.truePositive} tone="emerald" />
+        </div>
+    </section>
 );
 
 const CONFUSION_TONES = {
