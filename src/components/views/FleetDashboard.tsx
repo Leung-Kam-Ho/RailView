@@ -11,12 +11,12 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
-import { Coach, Train, FilteredCoach } from '@/types/fleet';
+import { Train, FilteredCoach } from '@/types/fleet';
 import { WheelAnalysisDialog } from '@/components/views/WheelAnalysisDialog';
 
 const LIMIT_WARNING = 34.0;
 
-const statusLabel = (status: string) => status === 'critical' ? 'Critical' : status === 'warning' ? 'Watch' : 'Nominal';
+const statusLabel = (status: string) => status === 'critical' ? 'Critical' : status === 'warning' ? 'Watch' : 'Normal';
 
 export const FleetDashboard = (props: any) => {
     const {
@@ -34,14 +34,6 @@ export const FleetDashboard = (props: any) => {
 
     const totalCoaches = fleetData.reduce((sum: number, train: Train) => sum + train.coaches.length, 0);
     const allWheelCount = fleetData.reduce((sum: number, train: Train) => sum + train.coaches.reduce((coachSum, coach) => coachSum + coach.wheels.length, 0), 0);
-    const formationCoaches: Array<{ trainId: string; coach: Coach }> = fleetData.flatMap((train: Train) =>
-        train.coaches.map((coach: Coach) => ({ trainId: train.id, coach }))
-    );
-    const coachStatusCounts = {
-        healthy: formationCoaches.filter(({ coach }) => coach.status === 'healthy').length,
-        warning: formationCoaches.filter(({ coach }) => coach.status === 'warning').length,
-        critical: formationCoaches.filter(({ coach }) => coach.status === 'critical').length
-    };
     const openCoach = (trainId: string, coachId: string) => {
         setSelectedTrainId(trainId);
         setSelectedCoachId(coachId);
@@ -58,18 +50,18 @@ export const FleetDashboard = (props: any) => {
                     <button className="rv-icon-button rv-mobile-menu" onClick={() => setIsSidebarOpen(!isSidebarOpen)} aria-label={isSidebarOpen ? 'Close issue log' : 'Open issue log'} aria-expanded={isSidebarOpen} aria-controls="rv-exception-rail">
                         <Menu size={18} />
                     </button>
-                    <div className="rv-brand-mark"><TrainIcon size={17} strokeWidth={2.2} /></div>
-                    <div className="rv-brand-name">RAIL<span>VIEW</span><small>FLEET INTELLIGENCE</small></div>
+                    <div className="rv-brand-wordmark" aria-label="RailView"><span className="rv-wordmark-main">RAIL<span className="rv-wordmark-outline">VIEW</span></span><small>ROLLING STOCK / 01</small></div>
                 </div>
+                <div className="rv-topbar-context"><span>OPERATIONS DESK&nbsp; / &nbsp;01</span><strong>FLEET CONDITION</strong></div>
                 <div className="rv-topbar-right">
                     <div className="rv-live"><span /> SYSTEM ONLINE</div>
                     <div className="rv-header-rule" />
                     <span className="rv-header-meta">OPS / 01</span>
-                    <button className="rv-icon-button rv-desktop-menu" onClick={() => setIsSidebarOpen(!isSidebarOpen)} aria-label={isSidebarOpen ? 'Show exception log' : 'Hide exception log'} aria-expanded={!isSidebarOpen} aria-controls="rv-exception-rail"><Menu size={18} /></button>
+                    <button className="rv-icon-button rv-desktop-menu" onClick={() => setIsSidebarOpen(!isSidebarOpen)} aria-label={isSidebarOpen ? 'Hide exception log' : 'Show exception log'} aria-expanded={isSidebarOpen} aria-controls="rv-exception-rail"><Menu size={18} /></button>
                 </div>
             </header>
 
-            <div className={`rv-workspace ${!isMobile && isSidebarOpen ? 'rv-rail-collapsed' : ''}`}>
+            <div className={`rv-workspace ${!isMobile && !isSidebarOpen ? 'rv-rail-collapsed' : ''}`}>
                 <main className="rv-main">
                     <div className="rv-eyebrow"><span>NETWORK MONITOR</span><span className="rv-eyebrow-line" /><span>LIVE CONDITION REPORT&nbsp; / &nbsp;{selectedDate ? format(selectedDate, 'dd.MM.yyyy') : 'NO DATE'}</span></div>
 
@@ -107,15 +99,6 @@ export const FleetDashboard = (props: any) => {
                                     ))}
                                     {fleetData.length === 0 && <span className="rv-matrix-empty">NO COACHES REPORTED</span>}
                                 </div>
-                                <div className="rv-matrix-summary">
-                                    <div><span className="rv-matrix-total">{String(totalCoaches).padStart(2, '0')}</span><span className="rv-matrix-total-label">COACHES<br />IN FORMATION</span></div>
-                                    <p>Rows follow trainset order.<br />Select any coach to inspect.</p>
-                                </div>
-                            </div>
-                            <div className="rv-matrix-legend" aria-label="Coach status counts">
-                                <span className="rv-matrix-legend-healthy"><i />NOMINAL <b>{coachStatusCounts.healthy}</b></span>
-                                <span className="rv-matrix-legend-warning"><i />WARNING <b>{coachStatusCounts.warning}</b></span>
-                                <span className="rv-matrix-legend-critical"><i />CRITICAL <b>{coachStatusCounts.critical}</b></span>
                             </div>
                         </div>
                     </section>
@@ -165,11 +148,12 @@ export const FleetDashboard = (props: any) => {
                                 <TrainIcon size={20} className="rv-card-icon" /><strong>{train.id}</strong>
                                 <span className="rv-card-bottom"><i />{statusLabel(train.status)}<span>{train.coaches.length} COACHES</span></span>
                             </button>)}
-                        </div> : <div className="rv-record-grid">
-                            {(filteredItems as FilteredCoach[]).map((coach, index) => <button key={`${coach.trainId}-${coach.id}`} className={`rv-record-card rv-status-${coach.status}`} onClick={() => handleCoachSelect(coach)}>
-                                <span className="rv-card-index">UNIT / {String(index + 1).padStart(2, '0')}</span><ChevronRight size={16} className="rv-card-arrow" />
-                                <strong>{coach.id}</strong><span className="rv-card-train">{coach.trainId}</span>
-                                <span className="rv-card-bottom"><i />{statusLabel(coach.status)}<span>{coach.status !== 'healthy' ? `${coach.maxWear.toFixed(2)} MM` : 'NOMINAL'}</span></span>
+                        </div> : <div className="rv-unit-grid">
+                            {(filteredItems as FilteredCoach[]).map(coach => <button key={`${coach.trainId}-${coach.id}`} className={`rv-unit-card rv-status-${coach.status}`} onClick={() => handleCoachSelect(coach)}>
+                                <span className="rv-unit-condition"><i />{statusLabel(coach.status)}</span>
+                                <span className="rv-unit-identity"><strong>{coach.id}</strong><small>{coach.trainId}</small></span>
+                                <span className="rv-unit-wear"><small>MAX WEAR</small><b>{coach.maxWear.toFixed(2)}<em> mm</em></b></span>
+                                <ChevronRight size={15} className="rv-unit-arrow" />
                             </button>)}
                         </div>}
                         {filteredItems.length === 0 && <div className="rv-empty">NO MATCHING RECORDS <span>— ADJUST FILTERS OR SEARCH TERMS</span></div>}

@@ -6,7 +6,7 @@ import {
     ResponsiveContainer, ReferenceLine, Area, ComposedChart, BarChart, Bar, Cell
 } from 'recharts';
 import {
-    AlertTriangle, Train as TrainIcon, Search, ChevronRight, Activity,
+    AlertTriangle, Search, ChevronRight, Activity,
     ArrowLeft, Info, X, RefreshCw, ChevronDown, Download, Menu
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -769,7 +769,7 @@ const HomePage = () => {
     if (!isClient || isLoading) {
         return (
             <div className="rv-loading-screen">
-                <div className="rv-loading-mark"><TrainIcon size={20} /></div>
+                <div className="rv-loading-wordmark" aria-label="RailView"><span>RAIL<span>VIEW</span></span></div>
                 <div className="rv-loading-line" />
                 <p>ESTABLISHING NETWORK LINK<span> / LOADING FLEET DATA</span></p>
                 <div className="rv-loading-ticks" aria-hidden="true">|||||||||||||||||||||||||||||||||||||||||||||</div>

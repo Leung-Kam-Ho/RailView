@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ChevronDown, RefreshCw, Search, X } from 'lucide-react';
 import type { WheelAnalysisResult } from '@/types/fleet';
 import {
@@ -63,6 +63,20 @@ export const WheelAnalysisDialog = ({
     const [activeTab, setActiveTab] = useState<'warning-f1' | 'tolerance'>('warning-f1');
     const [scope, setScope] = useState<'wheel' | 'trainset'>('wheel');
     const [selectedTrainsetId, setSelectedTrainsetId] = useState('');
+
+    useEffect(() => {
+        if (!open) return;
+
+        const previousBodyOverflow = document.body.style.overflow;
+        const previousRootOverflow = document.documentElement.style.overflow;
+        document.body.style.overflow = 'hidden';
+        document.documentElement.style.overflow = 'hidden';
+
+        return () => {
+            document.body.style.overflow = previousBodyOverflow;
+            document.documentElement.style.overflow = previousRootOverflow;
+        };
+    }, [open]);
 
     const displayResults = useMemo<AnalysisDisplayRow[]>(() => {
         if (scope === 'wheel') {
@@ -183,7 +197,7 @@ export const WheelAnalysisDialog = ({
                     </button>
                 </header>
 
-                <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+                <div className="rv-analysis-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
                     <div className="mb-4 flex w-full max-w-md rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-950" role="tablist" aria-label="Analysis metric">
                         <button
                             role="tab"
