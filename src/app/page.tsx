@@ -768,12 +768,12 @@ const HomePage = () => {
 
     if (!isClient || isLoading) {
         return (
-            <div className="flex min-h-screen w-full bg-slate-50 dark:bg-slate-900 items-center justify-center overflow-x-hidden">
-                <div className="text-center">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto mb-4"></div>
-                    <p className="text-slate-600 dark:text-slate-400">Loading fleet data...</p>
+            <div className="rv-loading-screen">
+                <div className="rv-loading-mark"><TrainIcon size={20} /></div>
+                <div className="rv-loading-line" />
+                <p>ESTABLISHING NETWORK LINK<span> / LOADING FLEET DATA</span></p>
+                <div className="rv-loading-ticks" aria-hidden="true">|||||||||||||||||||||||||||||||||||||||||||||</div>
                 </div>
-            </div>
         );
     }
     
@@ -784,8 +784,8 @@ const HomePage = () => {
         if (!downloadProgress) return null;
         
         return (
-            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                <div className="bg-white dark:bg-slate-800 rounded-lg p-4 md:p-6 max-w-md w-full mx-4 shadow-xl">
+            <div className="rv-progress-overlay fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="rv-progress-card p-4 md:p-6 max-w-md w-full mx-4">
                     <div className="flex items-center gap-3 mb-4">
                         <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-green-600"></div>
                         <h3 className="text-base md:text-lg font-semibold text-slate-800 dark:text-slate-200">
@@ -798,16 +798,16 @@ const HomePage = () => {
                             <span>Trains</span>
                             <span>{downloadProgress.current} / {downloadProgress.total}</span>
                         </div>
-                        <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                        <div className="rv-progress-track w-full h-2">
                             <div 
-                                className="bg-green-600 h-2 rounded-full transition-all duration-300"
+                                className="rv-progress-fill h-2 transition-all duration-300"
                                 style={{ width: `${(downloadProgress.current / downloadProgress.total) * 100}%` }}
                             ></div>
                         </div>
                     </div>
                     
                     {downloadProgress.currentTrain && (
-                         <div className="mb-4 p-2 md:p-3 bg-slate-50 dark:bg-slate-700 rounded-lg">
+                         <div className="rv-progress-detail mb-4 p-2 md:p-3">
                             <div className="text-xs md:text-sm font-medium text-slate-700 dark:text-slate-300">
                                 Current Train: {downloadProgress.currentTrain}
                             </div>
@@ -820,7 +820,7 @@ const HomePage = () => {
                     <div className="flex gap-3 mt-4">
                          <button
                              onClick={cancelDownload}
-                             className="flex-1 bg-red-600 hover:bg-red-700 text-white px-3 md:px-4 py-2 rounded-lg transition-colors text-sm"
+                              className="rv-progress-cancel flex-1 px-3 md:px-4 py-2 transition-colors text-sm"
                          >
                              Cancel
                          </button>

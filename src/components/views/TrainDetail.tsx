@@ -45,7 +45,7 @@ export const TrainDetail = (props: any) => {
         const wheelsDown = selectedCoachData?.wheels.filter((w: any) => w.position.includes('D')) || [];
 
         return (
-            <div className="flex min-h-screen w-full min-w-0 bg-slate-50 font-sans dark:bg-slate-900 overflow-x-hidden">
+            <div className="rv-train-screen flex min-h-screen w-full min-w-0 bg-slate-50 font-sans dark:bg-slate-900 overflow-x-hidden">
                 <div className="relative flex min-h-screen min-w-0 w-full flex-1 flex-col overflow-x-hidden">
                     
                     <header className="z-10 flex w-full min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:gap-4 sm:px-4 md:px-6 md:py-4">
@@ -110,12 +110,14 @@ export const TrainDetail = (props: any) => {
 
                                     return (
                                         <div className="flex shrink-0 items-center" key={coach.id}>
-                                             <button
-                                                 onClick={() => setSelectedCoachId(coach.id)}
-                                                 className={`
-                                                      flex h-16 min-w-[56px] flex-col items-center justify-center gap-1 rounded-lg border-2 transition-all relative xs:h-20 sm:h-20 sm:min-w-[68px] md:h-24 md:min-w-[80px] md:gap-2
-                                                     ${selectedCoachId === coach.id 
-                                                         ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 shadow-lg scale-105 z-10' 
+                                              <button
+                                                  onClick={() => setSelectedCoachId(coach.id)}
+                                                  data-selected={selectedCoachId === coach.id}
+                                                  className={`
+                                                       flex h-16 min-w-[56px] flex-col items-center justify-center gap-1 rounded-lg border-2 transition-all relative xs:h-20 sm:h-20 sm:min-w-[68px] md:h-24 md:min-w-[80px] md:gap-2
+                                                      rv-coach-${coach.status}
+                                                      ${selectedCoachId === coach.id
+                                                          ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 shadow-lg scale-105 z-10'
                                                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow'}
                                                  `}
                                              >

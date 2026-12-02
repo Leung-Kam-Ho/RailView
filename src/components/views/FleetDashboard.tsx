@@ -1,283 +1,206 @@
 import React from 'react';
 import {
-    LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
-    ResponsiveContainer, ReferenceLine, Area, ComposedChart, BarChart, Bar, Cell
-} from 'recharts';
-import {
-    AlertTriangle, Train as TrainIcon, Search, ChevronRight, Activity,
-    ArrowLeft, Info, X, RefreshCw, ChevronDown, Download, Menu, Calendar as CalendarIcon
+    Activity, AlertTriangle, ArrowDownWideNarrow, Calendar as CalendarIcon,
+    ChevronDown, ChevronRight, Download, Menu, RefreshCw, Search, Train as TrainIcon
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
-    DropdownMenuTrigger,
+    DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
-import { Wheel, Coach, Train, WheelTrendPoint, FilteredCoach } from '@/types/fleet';
-import { StatusIndicator } from '@/components/ui/StatusIndicator';
-import { WheelButton } from '@/components/ui/WheelButton';
+import { Coach, Train, FilteredCoach } from '@/types/fleet';
 import { WheelAnalysisDialog } from '@/components/views/WheelAnalysisDialog';
 
 const LIMIT_WARNING = 34.0;
-const LIMIT_CRITICAL = 35.0;
+
+const statusLabel = (status: string) => status === 'critical' ? 'Critical' : status === 'warning' ? 'Watch' : 'Nominal';
 
 export const FleetDashboard = (props: any) => {
-    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, handleAnalysisWheelSelect, downloadAllCoachViews, closeWheelModal, cancelDownload, loadAnalysis, isAnalysisOpen, setIsAnalysisOpen, isAnalysisLoading, analysisError, analysisResults, analysisWarningThreshold, analysisTolerance, analysisModelNames, analysisExcludedModel, changeAnalysisExcludedModel, analysisStartDate, changeAnalysisStartDate } = props;
+    const {
+        fleetData, setView, setSelectedTrainId, setSelectedCoachId, searchTerm, setSearchTerm,
+        viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter,
+        sortBy, setSortBy, selectedDate, setSelectedDate, isLoading, loadData,
+        filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect,
+        handleWheelClick, handleAnalysisWheelSelect,
+        downloadAllCoachViews, isDownloading, downloadProgress, criticalIssues,
+        isMobile, isSidebarOpen, setIsSidebarOpen, loadAnalysis, isAnalysisOpen,
+        setIsAnalysisOpen, isAnalysisLoading, analysisError, analysisResults,
+        analysisWarningThreshold, analysisTolerance, analysisModelNames, analysisExcludedModel,
+        changeAnalysisExcludedModel, analysisStartDate, changeAnalysisStartDate
+    } = props;
 
-        const filteredFleet = fleetData.filter((t: any) => 
-            t.id.toLowerCase().includes(searchTerm.toLowerCase())
-        );
+    const totalCoaches = fleetData.reduce((sum: number, train: Train) => sum + train.coaches.length, 0);
+    const allWheelCount = fleetData.reduce((sum: number, train: Train) => sum + train.coaches.reduce((coachSum, coach) => coachSum + coach.wheels.length, 0), 0);
+    const formationCoaches: Array<{ trainId: string; coach: Coach }> = fleetData.flatMap((train: Train) =>
+        train.coaches.map((coach: Coach) => ({ trainId: train.id, coach }))
+    );
+    const coachStatusCounts = {
+        healthy: formationCoaches.filter(({ coach }) => coach.status === 'healthy').length,
+        warning: formationCoaches.filter(({ coach }) => coach.status === 'warning').length,
+        critical: formationCoaches.filter(({ coach }) => coach.status === 'critical').length
+    };
+    const openCoach = (trainId: string, coachId: string) => {
+        setSelectedTrainId(trainId);
+        setSelectedCoachId(coachId);
+        setView('TRAIN');
+    };
+    const handleCoachSelect = (coach: FilteredCoach) => {
+        openCoach(coach.trainId, coach.id);
+    };
 
-        return (
-            <div className="flex min-h-screen w-full min-w-0 bg-slate-50 dark:bg-slate-900 font-sans text-slate-800 dark:text-slate-200 overflow-x-hidden">
-                <div className="flex min-h-screen min-w-0 flex-1 flex-col overflow-x-hidden">
-                    <header className="flex w-full flex-col gap-3 border-b border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:p-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:p-6">
-                             <div className="flex w-full min-w-0 items-center justify-between lg:w-auto lg:flex-none">
-                                 <div className="flex min-w-0 items-center gap-2 md:gap-3">
-                                     <button
-                                         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                                         className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors md:hidden"
-                                     >
-                                         <Menu className="w-4 h-4 text-slate-600 dark:text-slate-400" />
-                                     </button>
-                                      <div className="min-w-0">
-                                         <h1 className="text-base md:text-xl lg:text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1 md:gap-2 truncate">
-                                             <TrainIcon className="w-4 h-4 md:w-5 md:h-5 text-indigo-600 flex-shrink-0" /> <span className="truncate">{'RailView'}</span>
-                                         </h1>
-                                         {selectedDate && (
-                                             <p className="text-[9px] md:text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
-                                                 {format(selectedDate, 'PPP')}
-                                             </p>
-                                         )}
-                                     </div>
-                                 </div>
-                             </div>
-                          <div className="grid w-full min-w-0 grid-cols-3 items-center gap-2 sm:flex sm:flex-wrap lg:w-auto lg:flex-1 lg:justify-end lg:gap-3">
-                                 <div className="relative col-span-3 min-w-0 sm:flex-1 lg:w-44 lg:flex-none xl:w-60">
-                                     <Search className="absolute left-2 top-2 text-slate-400 dark:text-slate-500 w-3 h-3" />
-                                     <input
-                                         type="text"
-                                         placeholder="Search..."
-                                         aria-label="Search trains and coaches"
-                                         className="h-9 w-full min-w-0 rounded-lg border border-slate-200 bg-white py-1.5 pl-7 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800"
-                                        value={searchTerm}
-                                        onChange={(e) => setSearchTerm(e.target.value)}
-                                    />
-                                </div>
-                               
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                             <button
-                                         aria-label={selectedDate ? `Selected date: ${format(selectedDate, 'PPP')}` : 'Choose date'}
-                                         className="flex h-9 min-w-0 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 sm:px-3"
-                                    >
-                                        <CalendarIcon className="w-3 h-3 text-slate-500 dark:text-slate-400" />
-                                        <span className="hidden sm:inline">{selectedDate ? format(selectedDate, 'PPP') : 'Date'}</span>
-                                    </button>
-                                    </PopoverTrigger>
-                                   <PopoverContent className="w-auto p-0" align="start">
-                                       <Calendar
-                                           mode="single"
-                                           selected={selectedDate}
-                                           onSelect={(date) => {
-                                               setSelectedDate(date);
-                                           }}
-                                           initialFocus
-                                       />
-                                   </PopoverContent>
-                               </Popover>
-                               
-                                <button
-                                    onClick={() => setSelectedDate(new Date())}
-                                     className="h-9 whitespace-nowrap rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white hover:bg-indigo-700"
-                                >
-                                    Today
-                                </button>
-                                  <Tabs className="w-full sm:w-auto" value={viewMode} onValueChange={(value) => setViewMode(value as 'trainset' | 'coach')}>
-                                      <TabsList className="grid h-9 w-full grid-cols-2 text-xs sm:w-36">
-                                         <TabsTrigger value="trainset">Train</TabsTrigger>
-                                         <TabsTrigger value="coach">Coach</TabsTrigger>
-                                     </TabsList>
-                                 </Tabs>
-
-                                <button
-                                    onClick={loadData}
-                                    disabled={isLoading}
-                                     aria-label={isLoading ? 'Fetching data' : 'Fetch data'}
-                                     className="flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-indigo-600 px-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-400 sm:px-3"
-                                >
-                                    <RefreshCw className={`w-3 h-3 ${isLoading ? 'animate-spin' : ''}`} />
-                                    <span className="hidden md:inline">{isLoading ? 'Fetching...' : 'Fetch'}</span>
-                                </button>
-
-                                <button
-                                    onClick={() => loadAnalysis()}
-                                    disabled={isAnalysisLoading}
-                                    aria-label="Analyze wheel predictions"
-                                    className="flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-sky-700 px-2 text-xs font-medium text-white hover:bg-sky-800 disabled:cursor-wait disabled:opacity-70 sm:px-3"
-                                >
-                                    <Activity className={`h-3.5 w-3.5 ${isAnalysisLoading ? 'animate-pulse' : ''}`} />
-                                    <span className="hidden md:inline">Analyze</span>
-                                </button>
-                                 
-                                <button
-                                    onClick={downloadAllCoachViews}
-                                    disabled={isDownloading || fleetData.length === 0}
-                                     aria-label="Download all coach views"
-                                     className="flex h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-green-600 px-2 text-xs font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:bg-gray-400 sm:px-3"
-                                >
-                                    <Download className={`w-3 h-3 ${isDownloading ? 'animate-pulse' : ''}`} />
-                                    <span className="hidden md:inline">{downloadProgress ? `Train ${downloadProgress.current}/${downloadProgress.total}` : 'Download All'}</span>
-                                </button>
-                         </div>
-                     </header>
-
-                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 sm:px-4 lg:px-6">
-                            <div className="min-w-0">
-                             Critical: {filteredCriticalCount} | Warning: {filteredWarningCount}
-                           </div>
-                            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-                               <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-[10px] font-medium">
-                                   <button onClick={() => setStatusFilter('all')} className={`flex items-center gap-0.5 px-2 py-1 border-r border-slate-300 dark:border-slate-600 transition-colors ${statusFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>All</button>
-                                   <button onClick={() => setStatusFilter('critical')} className={`flex items-center gap-0.5 px-2 py-1 border-r border-slate-300 dark:border-slate-600 transition-colors ${statusFilter === 'critical' ? 'bg-rose-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950'}`}>
-                                       <div className="w-1.5 h-1.5 bg-rose-600 rounded-full"></div> Crit
-                                   </button>
-                                   <button onClick={() => setStatusFilter('warning')} className={`flex items-center gap-0.5 px-2 py-1 transition-colors ${statusFilter === 'warning' ? 'bg-amber-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950'}`}>
-                                       <div className="w-1.5 h-1.5 bg-amber-500 rounded-full"></div> Warn
-                                   </button>
-                              </div>
-                               {viewMode === 'coach' && (
-                                   <>
-                                        <div className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden text-[10px] font-medium">
-                                            <button onClick={() => setCoachTypeFilter('all')} className={`flex items-center gap-0.5 px-2 py-1 border-r border-slate-300 dark:border-slate-600 transition-colors ${coachTypeFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>All</button>
-                                            <button onClick={() => setCoachTypeFilter('D')} className={`flex items-center gap-0.5 px-2 py-1 border-r border-slate-300 dark:border-slate-600 transition-colors ${coachTypeFilter === 'D' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>D</button>
-                                            <button onClick={() => setCoachTypeFilter('P')} className={`flex items-center gap-0.5 px-2 py-1 border-r border-slate-300 dark:border-slate-600 transition-colors ${coachTypeFilter === 'P' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>P</button>
-                                            <button onClick={() => setCoachTypeFilter('M')} className={`flex items-center gap-0.5 px-2 py-1 border-r border-slate-300 dark:border-slate-600 transition-colors ${coachTypeFilter === 'M' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>M</button>
-                                            <button onClick={() => setCoachTypeFilter('F')} className={`flex items-center gap-0.5 px-2 py-1 transition-colors ${coachTypeFilter === 'F' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}`}>F</button>
-                                        </div>
-                                       <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                 <button className="flex max-w-full items-center gap-1 whitespace-nowrap rounded bg-slate-200 px-2 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-300 sm:px-3">
-                                                     <span className="sm:hidden">Sort: {sortBy === 'status' ? 'Status' : sortBy === 'trainset' ? 'Train' : 'Wear'}</span>
-                                                     <span className="hidden sm:inline">Sort By: {sortBy === 'status' ? 'Status' : sortBy === 'trainset' ? 'Trainset' : 'Wear (Highest First)'}</span>
-                                                    <ChevronDown className="w-3 h-3" />
-                                                </button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent>
-                                                <DropdownMenuRadioGroup value={sortBy} onValueChange={(value) => setSortBy(value as 'status' | 'trainset' | 'wear')}>
-                                                    <DropdownMenuRadioItem value="status">Status</DropdownMenuRadioItem>
-                                                    <DropdownMenuRadioItem value="trainset">Trainset</DropdownMenuRadioItem>
-                                                    <DropdownMenuRadioItem value="wear">Wear (Highest First)</DropdownMenuRadioItem>
-                                                </DropdownMenuRadioGroup>
-                                            </DropdownMenuContent>
-                                       </DropdownMenu>
-                                   </>
-                               )}
-                          </div>
-                      </div>
-
-                    <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-4 lg:p-6">
-                          {viewMode === 'trainset' ? (
-                              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-1 md:gap-2 lg:gap-3 xl:gap-4 p-1 md:p-0 w-full">
-                                  {(filteredItems as Train[]).map(train => (
-                                     <button
-                                         key={train.id}
-                                         onClick={() => handleTrainSelect(train.id)}
-                                         className={`
-                                              relative group p-2 md:p-3 lg:p-4 rounded-xl border transition-all duration-200 flex flex-col items-center justify-center gap-1 md:gap-2 lg:gap-3 h-24 md:h-28 lg:h-32
-                                             ${train.status === 'critical' ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/50 hover:bg-rose-100 dark:hover:bg-rose-950 hover:border-rose-300 dark:hover:border-rose-800' :
-                                             train.status === 'warning' ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/50 hover:bg-amber-100 dark:hover:bg-amber-950 hover:border-amber-300 dark:hover:border-amber-800' :
-                                             'bg-green-50 dark:bg-green-950/50 border-green-200 dark:border-green-800/50 hover:bg-green-100 dark:hover:bg-green-950 hover:border-green-300 dark:hover:border-green-800'}
-                                         `}
-                                     >
-                                         <div className="flex items-center justify-between w-full absolute top-3 px-3">
-                                             <StatusIndicator status={train.status} />
-                                             <ChevronRight className={`w-4 h-4 ${train.status === 'critical' ? 'text-rose-400' : 'text-slate-300 dark:text-slate-600'}`} />
-                                         </div>
-                                         <TrainIcon className={`w-8 h-8 ${train.status === 'critical' ? 'text-rose-600' : train.status === 'warning' ? 'text-amber-600' : 'text-green-600 group-hover:text-green-700'}`} />
-                                         <span className="font-bold text-lg text-slate-700 dark:text-slate-300">{train.id}</span>
-                                     </button>
-                                 ))}
-                             </div>
-                          ) : (
-                               <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-1 md:gap-2 lg:gap-3 xl:gap-4 p-1 md:p-0 w-full">
-                                   {(filteredItems as FilteredCoach[]).map(coach => (
-                                         <button
-                                             key={`${coach.trainId}-${coach.id}`}
-                                             onClick={() => { setSelectedTrainId(coach.trainId); setSelectedCoachId(coach.id); setView('TRAIN'); }}
-                                             className={`
-                                                 relative group p-3 md:p-4 rounded-xl border transition-all duration-200 flex flex-col items-center justify-center gap-2 md:gap-3 h-28 md:h-32
-                                                 ${coach.status === 'critical' ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/50 hover:bg-rose-100 dark:hover:bg-rose-950 hover:border-rose-300 dark:hover:border-rose-800' :
-                                                 coach.status === 'warning' ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/50 hover:bg-amber-100 dark:hover:bg-amber-950 hover:border-amber-300 dark:hover:border-amber-800' :
-                                                 'bg-green-50 dark:bg-green-950/50 border-green-200 dark:border-green-800/50 hover:bg-green-100 dark:hover:bg-green-950 hover:border-green-300 dark:hover:border-green-800'}
-                                             `}
-                                         >
-                                             <div className="flex items-center justify-between w-full absolute top-3 px-3">
-                                                 <StatusIndicator status={coach.status} />
-                                                 <ChevronRight className={`w-4 h-4 ${coach.status === 'critical' ? 'text-rose-400' : 'text-slate-300 dark:text-slate-600'}`} />
-                                             </div>
-                                              <div className="text-center">
-                                                  <div className="font-bold text-xl text-slate-700 dark:text-slate-300">{coach.id}</div>
-                                                  <div className="text-sm text-slate-500 dark:text-slate-400">{coach.trainId}</div>
-                                                  {coach.status !== 'healthy' && <div className="text-xs font-mono text-slate-600 dark:text-slate-400 mt-1">{coach.maxWear.toFixed(2)}mm</div>}
-                                              </div>
-                                         </button>
-                                     ))}
-                             </div>
-                         )}
-                     </main>
+    return (
+        <div className="rv-app">
+            <header className="rv-topbar">
+                <div className="rv-brand-lockup">
+                    <button className="rv-icon-button rv-mobile-menu" onClick={() => setIsSidebarOpen(!isSidebarOpen)} aria-label={isSidebarOpen ? 'Close issue log' : 'Open issue log'} aria-expanded={isSidebarOpen} aria-controls="rv-exception-rail">
+                        <Menu size={18} />
+                    </button>
+                    <div className="rv-brand-mark"><TrainIcon size={17} strokeWidth={2.2} /></div>
+                    <div className="rv-brand-name">RAIL<span>VIEW</span><small>FLEET INTELLIGENCE</small></div>
                 </div>
+                <div className="rv-topbar-right">
+                    <div className="rv-live"><span /> SYSTEM ONLINE</div>
+                    <div className="rv-header-rule" />
+                    <span className="rv-header-meta">OPS / 01</span>
+                    <button className="rv-icon-button rv-desktop-menu" onClick={() => setIsSidebarOpen(!isSidebarOpen)} aria-label={isSidebarOpen ? 'Show exception log' : 'Hide exception log'} aria-expanded={!isSidebarOpen} aria-controls="rv-exception-rail"><Menu size={18} /></button>
+                </div>
+            </header>
 
-                <div className={`${isMobile ? 'fixed inset-y-0 right-0 w-[min(20rem,88vw)] sm:w-80' : 'w-80 shrink-0'} z-20 flex min-h-screen flex-col border-l bg-white shadow-xl transition-transform duration-300 dark:bg-slate-950 ${isMobile ? 'border-l-0' : 'border-slate-200 dark:border-slate-800'} ${isMobile && !isSidebarOpen ? 'translate-x-full' : 'translate-x-0'}`}>
-                    <div className="p-5 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
-                        <h2 className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                            <AlertTriangle className="text-rose-500 w-5 h-5" /> Action Required
-                        </h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Wheels requiring attention ({LIMIT_WARNING}mm+)</p>
-                    </div>
-                    <div className="overflow-y-auto flex-1 p-2">
-                        {criticalIssues.map((issue: any, idx: number) => (
-                            <div 
-                                key={idx} 
-                                onClick={() => {
-                                    handleTrainSelect(issue.train);
-                                    setSelectedCoachId(issue.coach);
-                                    handleWheelClick(issue.wheel);
-                                }}
-                                className={`border-l-4 ${issue.wheel.status === 'critical' ? 'border-l-rose-500' : 'border-l-amber-500'} bg-white dark:bg-slate-800 p-3 mb-2 rounded-r-lg cursor-pointer transition-colors group`}
-                            >
-                                <div className="flex justify-between items-center">
-                                     <div>
-                                         <div className="font-semibold text-slate-700 dark:text-slate-300">{issue.train} / {issue.coach} - {issue.wheel.position}</div>
-                                          <div className="text-lg font-mono font-bold text-slate-800 dark:text-slate-200">{issue.wheel.meanVal}mm <span className="text-xs text-slate-500">Mean Wear</span></div>
-                                     </div>
-                                     <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-indigo-500" />
-                                 </div>
+            <div className={`rv-workspace ${!isMobile && isSidebarOpen ? 'rv-rail-collapsed' : ''}`}>
+                <main className="rv-main">
+                    <div className="rv-eyebrow"><span>NETWORK MONITOR</span><span className="rv-eyebrow-line" /><span>LIVE CONDITION REPORT&nbsp; / &nbsp;{selectedDate ? format(selectedDate, 'dd.MM.yyyy') : 'NO DATE'}</span></div>
+
+                    <section className="rv-hero">
+                        <div className="rv-hero-copy">
+                            <div className="rv-kicker"><span className="rv-kicker-square" /> ROLLING STOCK / CONDITION INDEX</div>
+                            <h1>THE<br /><span>FLEET</span><i>—</i></h1>
+                            <div className="rv-hero-footer">
+                                <p>Wheel wear surveillance<br />for the moving network.</p>
+                                <div className="rv-hero-index"><span>REPORT NO.</span><b>RV—026</b></div>
                             </div>
-                        ))}
+                        </div>
+                        <div className="rv-hero-art rv-fleet-matrix" aria-label="Coach formations and condition">
+                            <div className="rv-art-index">COACH FORMATION / CONDITION MAP</div>
+                            <div className="rv-matrix-content">
+                                <div className="rv-formation-list" role="group" aria-label="Coach condition in trainset formation order">
+                                    {fleetData.map((train: Train) => (
+                                        <div className="rv-formation-row" key={train.id}>
+                                            <span className="rv-formation-train">{train.id}</span>
+                                            <div className="rv-formation-track">
+                                                {train.coaches.map(coach => (
+                                                    <button
+                                                        key={`${train.id}-${coach.id}`}
+                                                        type="button"
+                                                        className={`rv-formation-coach rv-formation-${coach.status}`}
+                                                        onClick={() => openCoach(train.id, coach.id)}
+                                                        title={`${train.id} / ${coach.id} — ${statusLabel(coach.status)}`}
+                                                        aria-label={`${train.id}, coach ${coach.id}, ${statusLabel(coach.status)}. Open coach detail.`}
+                                                    >
+                                                        {coach.id}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {fleetData.length === 0 && <span className="rv-matrix-empty">NO COACHES REPORTED</span>}
+                                </div>
+                                <div className="rv-matrix-summary">
+                                    <div><span className="rv-matrix-total">{String(totalCoaches).padStart(2, '0')}</span><span className="rv-matrix-total-label">COACHES<br />IN FORMATION</span></div>
+                                    <p>Rows follow trainset order.<br />Select any coach to inspect.</p>
+                                </div>
+                            </div>
+                            <div className="rv-matrix-legend" aria-label="Coach status counts">
+                                <span className="rv-matrix-legend-healthy"><i />NOMINAL <b>{coachStatusCounts.healthy}</b></span>
+                                <span className="rv-matrix-legend-warning"><i />WARNING <b>{coachStatusCounts.warning}</b></span>
+                                <span className="rv-matrix-legend-critical"><i />CRITICAL <b>{coachStatusCounts.critical}</b></span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section className="rv-stat-grid" aria-label="Fleet summary">
+                        <div className="rv-stat"><span className="rv-stat-label">TRAINSETS</span><b>{String(fleetData.length).padStart(2, '0')}</b><span className="rv-stat-foot">IN SERVICE</span></div>
+                        <div className="rv-stat"><span className="rv-stat-label">COACH UNITS</span><b>{String(totalCoaches).padStart(2, '0')}</b><span className="rv-stat-foot">ACROSS NETWORK</span></div>
+                        <div className="rv-stat"><span className="rv-stat-label">WHEEL POINTS</span><b>{String(allWheelCount).padStart(3, '0')}</b><span className="rv-stat-foot">MEASURED</span></div>
+                        <div className="rv-stat rv-stat-alert"><span className="rv-stat-label">NEEDS REVIEW</span><b>{String(criticalIssues.length).padStart(2, '0')}</b><span className="rv-stat-foot"><i /> ACTIVE EXCEPTIONS</span></div>
+                    </section>
+
+                    <section className="rv-inventory">
+                        <div className="rv-section-heading">
+                            <div><span className="rv-section-number">01 / INVENTORY</span><h2>Fleet register</h2></div>
+                            <div className="rv-section-caption">{filteredItems.length} RECORDS <span>—</span> SORTED BY {sortBy.toUpperCase()}</div>
+                        </div>
+                        <div className="rv-controls">
+                            <label className="rv-search"><Search size={16} /><input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="SEARCH TRAIN / COACH" aria-label="Search trains and coaches" /><kbd>↵</kbd></label>
+                            <div className="rv-control-group">
+                                <Popover><PopoverTrigger asChild><button className="rv-control-button"><CalendarIcon size={14} />{selectedDate ? format(selectedDate, 'dd MMM yyyy') : 'SELECT DATE'}</button></PopoverTrigger><PopoverContent className="w-auto p-0" align="end"><Calendar mode="single" selected={selectedDate} onSelect={setSelectedDate} initialFocus /></PopoverContent></Popover>
+                                <button className="rv-control-button rv-today" onClick={() => setSelectedDate(new Date())}>TODAY</button>
+                                <button className="rv-control-button rv-refresh" onClick={loadData} disabled={isLoading} aria-label="Refresh data"><RefreshCw size={14} className={isLoading ? 'animate-spin' : ''} /><span>{isLoading ? 'SYNCING' : 'SYNC'}</span></button>
+                            </div>
+                        </div>
+                        <div className="rv-filter-row">
+                            <div className="rv-filter-stack">
+                                <span className="rv-filter-label">STATUS</span>
+                                <div className="rv-segmented">
+                                    {(['all', 'critical', 'warning'] as const).map((filter) => <button key={filter} className={`${statusFilter === filter ? 'is-active' : ''} ${filter !== 'all' ? `is-${filter}` : ''}`} onClick={() => setStatusFilter(filter)}>{filter === 'all' ? 'ALL' : filter === 'critical' ? `CRIT ${filteredCriticalCount}` : `WATCH ${filteredWarningCount}`}</button>)}
+                                </div>
+                            </div>
+                            <div className="rv-filter-stack">
+                                <span className="rv-filter-label">VIEW BY</span>
+                                <Tabs value={viewMode} onValueChange={(value) => setViewMode(value as 'trainset' | 'coach')}><TabsList className="rv-view-tabs"><TabsTrigger value="trainset">TRAINSET</TabsTrigger><TabsTrigger value="coach">COACH</TabsTrigger></TabsList></Tabs>
+                            </div>
+                            {viewMode === 'coach' && <div className="rv-filter-stack"><span className="rv-filter-label">TYPE</span><div className="rv-type-filter">{(['all', 'D', 'P', 'M', 'F'] as const).map(type => <button key={type} onClick={() => setCoachTypeFilter(type)} className={coachTypeFilter === type ? 'is-active' : ''}>{type === 'all' ? 'ALL' : type}</button>)}</div></div>}
+                            {viewMode === 'coach' && <DropdownMenu><DropdownMenuTrigger asChild><button className="rv-sort-button"><ArrowDownWideNarrow size={14} /> SORT <ChevronDown size={12} /></button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuRadioGroup value={sortBy} onValueChange={(value) => setSortBy(value as 'status' | 'trainset' | 'wear')}><DropdownMenuRadioItem value="status">Status priority</DropdownMenuRadioItem><DropdownMenuRadioItem value="trainset">Trainset order</DropdownMenuRadioItem><DropdownMenuRadioItem value="wear">Highest wear</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>}
+                            <div className="rv-filter-actions">
+                                <button className="rv-action-button" onClick={() => loadAnalysis()} disabled={isAnalysisLoading}><Activity size={14} /> {isAnalysisLoading ? 'ANALYZING' : 'ANALYSIS'}</button>
+                                <button className="rv-action-button rv-action-export" onClick={downloadAllCoachViews} disabled={isDownloading || fleetData.length === 0}><Download size={14} /> {downloadProgress ? `${downloadProgress.current}/${downloadProgress.total}` : 'EXPORT'}</button>
+                            </div>
+                        </div>
+
+                        {viewMode === 'trainset' ? <div className="rv-record-grid">
+                            {(filteredItems as Train[]).map((train, index) => <button key={train.id} className={`rv-record-card rv-status-${train.status}`} onClick={() => handleTrainSelect(train.id)}>
+                                <span className="rv-card-index">TS / {String(index + 1).padStart(2, '0')}</span><ChevronRight size={16} className="rv-card-arrow" />
+                                <TrainIcon size={20} className="rv-card-icon" /><strong>{train.id}</strong>
+                                <span className="rv-card-bottom"><i />{statusLabel(train.status)}<span>{train.coaches.length} COACHES</span></span>
+                            </button>)}
+                        </div> : <div className="rv-record-grid">
+                            {(filteredItems as FilteredCoach[]).map((coach, index) => <button key={`${coach.trainId}-${coach.id}`} className={`rv-record-card rv-status-${coach.status}`} onClick={() => handleCoachSelect(coach)}>
+                                <span className="rv-card-index">UNIT / {String(index + 1).padStart(2, '0')}</span><ChevronRight size={16} className="rv-card-arrow" />
+                                <strong>{coach.id}</strong><span className="rv-card-train">{coach.trainId}</span>
+                                <span className="rv-card-bottom"><i />{statusLabel(coach.status)}<span>{coach.status !== 'healthy' ? `${coach.maxWear.toFixed(2)} MM` : 'NOMINAL'}</span></span>
+                            </button>)}
+                        </div>}
+                        {filteredItems.length === 0 && <div className="rv-empty">NO MATCHING RECORDS <span>— ADJUST FILTERS OR SEARCH TERMS</span></div>}
+                    </section>
+                    <footer className="rv-footer"><span>RAILVIEW / NETWORK CONDITION MONITOR</span><span>LIMIT: {LIMIT_WARNING.toFixed(1)} MM <b>·</b> INTERNAL USE ONLY</span></footer>
+                </main>
+
+                {isMobile && isSidebarOpen && <button className="rv-mobile-scrim" aria-label="Close issue log" onClick={() => setIsSidebarOpen(false)} />}
+                <aside id="rv-exception-rail" className={`rv-issue-rail ${isMobile && !isSidebarOpen ? 'rv-issue-closed' : ''}`}>
+                    <div className="rv-issue-header"><span className="rv-section-number">02 / EXCEPTION LOG</span><h2><AlertTriangle size={17} /> Action<br />required<span className="rv-issue-count">{String(criticalIssues.length).padStart(2, '0')}</span></h2><p>Wheel points above {LIMIT_WARNING.toFixed(1)} mm require inspection.</p></div>
+                    <div className="rv-issue-list">
+                        {criticalIssues.map((issue: any, index: number) => <button key={`${issue.train}-${issue.coach}-${issue.wheel.id}`} className={`rv-issue-card rv-status-${issue.wheel.status}`} onClick={() => { handleTrainSelect(issue.train); setSelectedCoachId(issue.coach); handleWheelClick(issue.wheel); setIsSidebarOpen(false); }}>
+                            <span className="rv-issue-number">EXC / {String(index + 1).padStart(2, '0')}</span><ChevronRight size={14} className="rv-issue-arrow" />
+                            <strong>{issue.train} <i>/</i> {issue.coach}</strong><span className="rv-issue-wheel">WHEEL {issue.wheel.position}</span>
+                            <span className="rv-issue-reading">{issue.wheel.meanVal}<small> MM</small></span>
+                            <span className="rv-issue-status"><i />{statusLabel(issue.wheel.status)}</span>
+                        </button>)}
+                        {criticalIssues.length === 0 && <div className="rv-no-issues"><span>✓</span><b>ALL CLEAR</b><p>No wheels exceed the current review threshold.</p></div>}
                     </div>
-                </div>
+                    <button className="rv-analysis-link" onClick={() => loadAnalysis()}><Activity size={14} /> OPEN PREDICTION ANALYSIS <ChevronRight size={13} /></button>
+                </aside>
                 <WheelAnalysisDialog
-                    open={isAnalysisOpen}
-                    loading={isAnalysisLoading}
-                    error={analysisError}
-                    results={analysisResults}
-                    warningThreshold={analysisWarningThreshold}
-                    matchTolerance={analysisTolerance}
-                    modelNames={analysisModelNames}
-                    excludedModel={analysisExcludedModel}
-                    startDate={analysisStartDate}
-                    onClose={() => setIsAnalysisOpen(false)}
-                    onRetry={() => loadAnalysis()}
-                    onExcludedModelChange={changeAnalysisExcludedModel}
-                    onStartDateChange={changeAnalysisStartDate}
+                    open={isAnalysisOpen} loading={isAnalysisLoading} error={analysisError}
+                    results={analysisResults} warningThreshold={analysisWarningThreshold}
+                    matchTolerance={analysisTolerance} modelNames={analysisModelNames}
+                    excludedModel={analysisExcludedModel} startDate={analysisStartDate}
+                    onClose={() => setIsAnalysisOpen(false)} onRetry={() => loadAnalysis()}
+                    onExcludedModelChange={changeAnalysisExcludedModel} onStartDateChange={changeAnalysisStartDate}
                     onSelectWheel={handleAnalysisWheelSelect}
                 />
             </div>
-        );
+        </div>
+    );
 };
