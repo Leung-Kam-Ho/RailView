@@ -12,13 +12,11 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
 import { Train, FilteredCoach } from '@/types/fleet';
-import { WheelAnalysisDialog } from '@/components/views/WheelAnalysisDialog';
+import { WheelAnalysisDialog } from '@/features/fleet/components/WheelAnalysisDialog';
+import { getStatusLabel, LIMIT_WARNING } from '@/features/fleet/lib/fleet-status';
+import type { FleetDashboardProps } from '@/features/fleet/types';
 
-const LIMIT_WARNING = 34.0;
-
-const statusLabel = (status: string) => status === 'critical' ? 'Critical' : status === 'warning' ? 'Watch' : 'Normal';
-
-export const FleetDashboard = (props: any) => {
+export const FleetDashboard = (props: FleetDashboardProps) => {
     const {
         fleetData, setView, setSelectedTrainId, setSelectedCoachId, searchTerm, setSearchTerm,
         viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter,
@@ -88,8 +86,8 @@ export const FleetDashboard = (props: any) => {
                                                         type="button"
                                                         className={`rv-formation-coach rv-formation-${coach.status}`}
                                                         onClick={() => openCoach(train.id, coach.id)}
-                                                        title={`${train.id} / ${coach.id} — ${statusLabel(coach.status)}`}
-                                                        aria-label={`${train.id}, coach ${coach.id}, ${statusLabel(coach.status)}. Open coach detail.`}
+                                                        title={`${train.id} / ${coach.id} — ${getStatusLabel(coach.status)}`}
+                                                        aria-label={`${train.id}, coach ${coach.id}, ${getStatusLabel(coach.status)}. Open coach detail.`}
                                                     >
                                                         {coach.id}
                                                     </button>
@@ -146,11 +144,11 @@ export const FleetDashboard = (props: any) => {
                             {(filteredItems as Train[]).map((train, index) => <button key={train.id} className={`rv-record-card rv-status-${train.status}`} onClick={() => handleTrainSelect(train.id)}>
                                 <span className="rv-card-index">TS / {String(index + 1).padStart(2, '0')}</span><ChevronRight size={16} className="rv-card-arrow" />
                                 <TrainIcon size={20} className="rv-card-icon" /><strong>{train.id}</strong>
-                                <span className="rv-card-bottom"><i />{statusLabel(train.status)}<span>{train.coaches.length} COACHES</span></span>
+                                <span className="rv-card-bottom"><i />{getStatusLabel(train.status)}<span>{train.coaches.length} COACHES</span></span>
                             </button>)}
                         </div> : <div className="rv-unit-grid">
                             {(filteredItems as FilteredCoach[]).map(coach => <button key={`${coach.trainId}-${coach.id}`} className={`rv-unit-card rv-status-${coach.status}`} onClick={() => handleCoachSelect(coach)}>
-                                <span className="rv-unit-condition"><i />{statusLabel(coach.status)}</span>
+                                <span className="rv-unit-condition"><i />{getStatusLabel(coach.status)}</span>
                                 <span className="rv-unit-identity"><strong>{coach.id}</strong><small>{coach.trainId}</small></span>
                                 <span className="rv-unit-wear"><small>MAX WEAR</small><b>{coach.maxWear.toFixed(2)}<em> mm</em></b></span>
                                 <ChevronRight size={15} className="rv-unit-arrow" />
@@ -165,11 +163,11 @@ export const FleetDashboard = (props: any) => {
                 <aside id="rv-exception-rail" className={`rv-issue-rail ${isMobile && !isSidebarOpen ? 'rv-issue-closed' : ''}`}>
                     <div className="rv-issue-header"><span className="rv-section-number">02 / EXCEPTION LOG</span><h2><AlertTriangle size={17} /> Action<br />required<span className="rv-issue-count">{String(criticalIssues.length).padStart(2, '0')}</span></h2><p>Wheel points above {LIMIT_WARNING.toFixed(1)} mm require inspection.</p></div>
                     <div className="rv-issue-list">
-                        {criticalIssues.map((issue: any, index: number) => <button key={`${issue.train}-${issue.coach}-${issue.wheel.id}`} className={`rv-issue-card rv-status-${issue.wheel.status}`} onClick={() => { handleTrainSelect(issue.train); setSelectedCoachId(issue.coach); handleWheelClick(issue.wheel); setIsSidebarOpen(false); }}>
+                        {criticalIssues.map((issue, index) => <button key={`${issue.train}-${issue.coach}-${issue.wheel.id}`} className={`rv-issue-card rv-status-${issue.wheel.status}`} onClick={() => { handleTrainSelect(issue.train); setSelectedCoachId(issue.coach); handleWheelClick(issue.wheel); setIsSidebarOpen(false); }}>
                             <span className="rv-issue-number">EXC / {String(index + 1).padStart(2, '0')}</span><ChevronRight size={14} className="rv-issue-arrow" />
                             <strong>{issue.train} <i>/</i> {issue.coach}</strong><span className="rv-issue-wheel">WHEEL {issue.wheel.position}</span>
                             <span className="rv-issue-reading">{issue.wheel.meanVal}<small> MM</small></span>
-                            <span className="rv-issue-status"><i />{statusLabel(issue.wheel.status)}</span>
+                            <span className="rv-issue-status"><i />{getStatusLabel(issue.wheel.status)}</span>
                         </button>)}
                         {criticalIssues.length === 0 && <div className="rv-no-issues"><span>✓</span><b>ALL CLEAR</b><p>No wheels exceed the current review threshold.</p></div>}
                     </div>

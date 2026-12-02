@@ -18,16 +18,22 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
-import { Wheel, Coach, Train, WheelTrendPoint, FilteredCoach } from '@/types/fleet';
+import type { WheelTrendPoint } from '@/types/fleet';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { WheelButton } from '@/components/ui/WheelButton';
+import { LIMIT_CRITICAL, LIMIT_WARNING } from '@/features/fleet/lib/fleet-status';
+import type { TrainDetailProps } from '@/features/fleet/types';
 
-const LIMIT_WARNING = 34.0;
-const LIMIT_CRITICAL = 35.0;
 const MODEL_COLORS = ['#2563eb', '#dc2626', '#9333ea', '#0891b2', '#ca8a04', '#db2777', '#16a34a', '#ea580c'];
 
-export const TrainDetail = (props: any) => {
-    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, modelComparisonMode, setModelComparisonMode, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload } = props;
+export const TrainDetail = (props: TrainDetailProps) => {
+    const {
+        setView, selectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel,
+        wheelViewMode, setWheelViewMode, wheelTrends, sampleRate, setSampleRate,
+        modelNames, excludedModelName, setExcludedModelName, modelComparisonMode,
+        setModelComparisonMode, selectedDate, setSelectedDate, getStdColor,
+        selectedTrainData, selectedCoachData, handleWheelClick, closeWheelModal
+    } = props;
 
     const [showMinMax, setShowMinMax] = useState(false);
     const [showStd, setShowStd] = useState(true);
@@ -39,12 +45,12 @@ export const TrainDetail = (props: any) => {
         if (!selectedTrainData) return null;
 
         const c = selectedTrainData.coaches;
-        const formationString = `Formation: ${c.map((co: any) => co.id).join(' - ')}`;
+        const formationString = `Formation: ${c.map(coach => coach.id).join(' - ')}`;
 
-        const wheelsUp = selectedCoachData?.wheels.filter((w: any) => w.position.includes('U')) || [];
-        const wheelsDown = selectedCoachData?.wheels.filter((w: any) => w.position.includes('D')) || [];
-        const flaggedWheelCount = selectedCoachData?.wheels.filter((wheel: any) => wheel.status !== 'healthy').length ?? 0;
-        const criticalWheelCount = selectedCoachData?.wheels.filter((wheel: any) => wheel.status === 'critical').length ?? 0;
+        const wheelsUp = selectedCoachData?.wheels.filter(wheel => wheel.position.includes('U')) || [];
+        const wheelsDown = selectedCoachData?.wheels.filter(wheel => wheel.position.includes('D')) || [];
+        const flaggedWheelCount = selectedCoachData?.wheels.filter(wheel => wheel.status !== 'healthy').length ?? 0;
+        const criticalWheelCount = selectedCoachData?.wheels.filter(wheel => wheel.status === 'critical').length ?? 0;
 
         return (
             <div className="rv-train-screen flex min-h-screen w-full min-w-0 bg-slate-50 font-sans dark:bg-slate-900 overflow-x-hidden">
@@ -110,7 +116,7 @@ export const TrainDetail = (props: any) => {
                                 </h3>
                             </div>
                              <div className="rv-detail-formation-track flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain px-2 pb-4 pt-2 sm:gap-2 md:pb-6">
-                                {selectedTrainData.coaches.map((coach: any, index: number) => {
+                                {selectedTrainData.coaches.map((coach, index: number) => {
                                     const isUnitCoupler = index === 2 || index === 5;
                                     const isLast = index === 8;
 
@@ -290,8 +296,8 @@ export const TrainDetail = (props: any) => {
 
                                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 xs:gap-3 sm:gap-4 md:gap-8 relative z-0">
                                           {[0, 1, 2, 3].map(idx => {
-                                              const upWheel = wheelsUp.find((w: any) => w.position === `${idx+1}U`);
-                                              const downWheel = wheelsDown.find((w: any) => w.position === `${idx+1}D`);
+                                              const upWheel = wheelsUp.find(wheel => wheel.position === `${idx+1}U`);
+                                              const downWheel = wheelsDown.find(wheel => wheel.position === `${idx+1}D`);
 
                                               return (
                                                   <div key={idx} className="flex flex-col gap-8 xs:gap-10 sm:gap-12 md:gap-24 items-center">
@@ -307,7 +313,7 @@ export const TrainDetail = (props: any) => {
                                   </div>
                              ) : (
                                    <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 p-1 min-h-0 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                                     {selectedCoachData?.wheels.sort((a: any, b: any) => {
+                                     {selectedCoachData?.wheels.sort((a, b) => {
                                          const aIsU = a.position.includes('U');
                                          const bIsU = b.position.includes('U');
                                          if (aIsU && !bIsU) return -1;
@@ -315,7 +321,7 @@ export const TrainDetail = (props: any) => {
                                          const aNum = parseInt(a.position);
                                          const bNum = parseInt(b.position);
                                          return aNum - bNum;
-                                     }).map((wheel: any) => (
+                                      }).map(wheel => (
                                               <div key={wheel.id} className="flex h-full min-h-[220px] min-w-0 flex-col rounded-lg border border-slate-200 bg-slate-50 px-1 py-3 dark:border-slate-700 dark:bg-slate-800 sm:min-h-[240px] md:p-4">
                                               <div className="flex items-center justify-center gap-1 md:gap-2 mb-2">
                                                   <div className="text-xs md:text-sm font-bold">{wheel.position}</div>
@@ -375,7 +381,7 @@ export const TrainDetail = (props: any) => {
                                                                     <Line
                                                                         key={modelName}
                                                                         type="monotone"
-                                                                        dataKey={(entry: any) => entry.modelMeans?.[modelName]}
+                                                                         dataKey={(entry: WheelTrendPoint) => entry.modelMeans?.[modelName]}
                                                                         stroke={getModelColor(modelName)}
                                                                         strokeWidth={1.5}
                                                                         dot={false}
@@ -428,7 +434,7 @@ export const TrainDetail = (props: any) => {
                                                                      yAxisId="std"
                                                                      name="Std Dev"
                                                                  >
-                                                                     {wheelTrends[wheel.id].map((entry: any, index: number) => (
+                                                                      {wheelTrends[wheel.id].map((entry, index) => (
                                                                          <Cell key={`cell-${index}`} fill={getStdColor(entry.valStd)} />
                                                                      ))}
                                                                  </Bar>}
@@ -548,7 +554,7 @@ export const TrainDetail = (props: any) => {
                                                          <Line
                                                              key={modelName}
                                                              type="monotone"
-                                                             dataKey={(entry: any) => entry.modelMeans?.[modelName]}
+                                                              dataKey={(entry: WheelTrendPoint) => entry.modelMeans?.[modelName]}
                                                              stroke={getModelColor(modelName)}
                                                              strokeWidth={2}
                                                              dot={false}
@@ -608,7 +614,7 @@ export const TrainDetail = (props: any) => {
                                                         yAxisId="std"
                                                         name="Std Dev"
                                                     >
-                                                        {wheelTrends[selectedWheel.id].map((entry: any, index: number) => (
+                                                         {wheelTrends[selectedWheel.id].map((entry, index) => (
                                                             <Cell key={`cell-${index}`} fill={getStdColor(entry.valStd)} />
                                                         ))}
                                                     </Bar>}
