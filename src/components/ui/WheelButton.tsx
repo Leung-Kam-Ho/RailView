@@ -12,7 +12,7 @@ export const WheelButton = ({ wheel, onClick }: { wheel: Wheel, onClick: () => v
 
     return (
         <div className="flex flex-col items-center gap-0.5 md:gap-2">
-            <div className="text-[8px] xs:text-[9px] md:text-xs font-bold text-slate-400 dark:text-slate-500 tracking-widest">{wheel.position}</div>
+                    <div className="text-[9px] xs:text-[10px] md:text-sm font-bold text-slate-400 dark:text-slate-500 tracking-widest">{wheel.position}</div>
             <div className="relative">
                 <button
                     onClick={onClick}
@@ -21,8 +21,8 @@ export const WheelButton = ({ wheel, onClick }: { wheel: Wheel, onClick: () => v
                             ${statusColors[wheel.status as 'healthy' | 'warning' | 'critical']}
                         `}
                 >
-                    <div className="text-[8px] xs:text-[9px] sm:text-[10px] md:text-sm font-medium opacity-60">Wear</div>
-                    <div className="text-xs sm:text-sm md:text-xl font-bold font-mono">{wheel.currentVal}</div>
+                    <div className="text-[9px] xs:text-[10px] sm:text-xs md:text-base font-medium opacity-75">Wear</div>
+                    <div className="text-sm sm:text-base md:text-2xl font-bold font-mono">{wheel.currentVal}</div>
                 </button>
                 {wheel.status !== 'healthy' && (
                     <div className={`absolute bottom-0 left-1/2 transform -translate-x-1/2 translate-y-1/2 text-[6px] xs:text-[7px] sm:text-[8px] md:text-[10px] font-bold uppercase px-0.5 xs:px-1 md:px-2 py-0.5 rounded-full ${wheel.status === 'critical' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}`}>

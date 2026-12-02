@@ -4,7 +4,7 @@ import {
     ResponsiveContainer, ReferenceLine, Area, ComposedChart, BarChart, Bar, Cell
 } from 'recharts';
 import {
-    AlertTriangle, Train as TrainIcon, Search, ChevronRight, Activity,
+    AlertTriangle, Search, ChevronRight, Activity,
     ArrowLeft, Info, X, RefreshCw, ChevronDown, Download, Menu, Calendar as CalendarIcon
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -18,16 +18,22 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
-import { Wheel, Coach, Train, WheelTrendPoint, FilteredCoach } from '@/types/fleet';
+import type { WheelTrendPoint } from '@/types/fleet';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { WheelButton } from '@/components/ui/WheelButton';
+import { LIMIT_CRITICAL, LIMIT_WARNING } from '@/features/fleet/lib/fleet-status';
+import type { TrainDetailProps } from '@/features/fleet/types';
 
-const LIMIT_WARNING = 34.0;
-const LIMIT_CRITICAL = 35.0;
 const MODEL_COLORS = ['#2563eb', '#dc2626', '#9333ea', '#0891b2', '#ca8a04', '#db2777', '#16a34a', '#ea580c'];
 
-export const TrainDetail = (props: any) => {
-    const { fleetData, setFleetData, view, setView, selectedTrainId, setSelectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel, setSelectedWheel, searchTerm, setSearchTerm, viewMode, setViewMode, statusFilter, setStatusFilter, coachTypeFilter, setCoachTypeFilter, sortBy, setSortBy, wheelViewMode, setWheelViewMode, wheelTrends, setWheelTrends, sampleRate, setSampleRate, modelNames, excludedModelName, setExcludedModelName, modelComparisonMode, setModelComparisonMode, selectedDate, setSelectedDate, downloadProgress, setDownloadProgress, cancelledRef, isDownloading, setIsDownloading, isSidebarOpen, setIsSidebarOpen, isMobile, getStdColor, isClient, setIsClient, isLoading, setIsLoading, loadAllWheelTrends, loadData, selectedTrainData, selectedCoachData, criticalIssues, filteredItems, filteredCriticalCount, filteredWarningCount, handleTrainSelect, handleWheelClick, downloadAllCoachViews, closeWheelModal, cancelDownload } = props;
+export const TrainDetail = (props: TrainDetailProps) => {
+    const {
+        setView, selectedTrainId, selectedCoachId, setSelectedCoachId, selectedWheel,
+        wheelViewMode, setWheelViewMode, wheelTrends, sampleRate, setSampleRate,
+        modelNames, excludedModelName, setExcludedModelName, modelComparisonMode,
+        setModelComparisonMode, selectedDate, setSelectedDate, getStdColor,
+        selectedTrainData, selectedCoachData, handleWheelClick, closeWheelModal
+    } = props;
 
     const [showMinMax, setShowMinMax] = useState(false);
     const [showStd, setShowStd] = useState(true);
@@ -39,16 +45,22 @@ export const TrainDetail = (props: any) => {
         if (!selectedTrainData) return null;
 
         const c = selectedTrainData.coaches;
-        const formationString = `Formation: ${c.map((co: any) => co.id).join(' - ')}`;
+        const formationString = `Formation: ${c.map(coach => coach.id).join(' - ')}`;
 
-        const wheelsUp = selectedCoachData?.wheels.filter((w: any) => w.position.includes('U')) || [];
-        const wheelsDown = selectedCoachData?.wheels.filter((w: any) => w.position.includes('D')) || [];
+        const wheelsUp = selectedCoachData?.wheels.filter(wheel => wheel.position.includes('U')) || [];
+        const wheelsDown = selectedCoachData?.wheels.filter(wheel => wheel.position.includes('D')) || [];
+        const flaggedWheelCount = selectedCoachData?.wheels.filter(wheel => wheel.status !== 'healthy').length ?? 0;
+        const criticalWheelCount = selectedCoachData?.wheels.filter(wheel => wheel.status === 'critical').length ?? 0;
 
         return (
-            <div className="flex min-h-screen w-full min-w-0 bg-slate-50 font-sans dark:bg-slate-900 overflow-x-hidden">
+            <div className="rv-train-screen flex min-h-screen w-full min-w-0 bg-slate-50 font-sans dark:bg-slate-900 overflow-x-hidden">
                 <div className="relative flex min-h-screen min-w-0 w-full flex-1 flex-col overflow-x-hidden">
                     
-                    <header className="z-10 flex w-full min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:gap-4 sm:px-4 md:px-6 md:py-4">
+                    <header className="rv-detail-topbar z-10 flex w-full min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-3 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:gap-4 sm:px-4 md:px-6 md:py-4">
+                        <div className="rv-detail-brand-lockup">
+                            <div className="rv-brand-wordmark" aria-label="RailView"><span className="rv-wordmark-main">RAIL<span className="rv-wordmark-outline">VIEW</span></span><small>ROLLING STOCK / 01</small></div>
+                        </div>
+                        <div className="rv-detail-brand-divider" />
                         <button 
                             onClick={() => setView('FLEET')}
                             className="p-1.5 md:p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-500 dark:text-slate-400 transition-colors"
@@ -97,28 +109,24 @@ export const TrainDetail = (props: any) => {
                     </header>
 
                     <main className="min-w-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6">
-                        <section className="mb-5 sm:mb-8">
+                        <section className="rv-detail-formation mb-5 sm:mb-8">
                             <div className="mb-3 flex min-w-0 items-end justify-between">
-                                <h3 className="min-w-0 break-words text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-sm">
+                                <h3 className="rv-detail-formation-title min-w-0 break-words text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 sm:text-sm">
                                     {formationString}
                                 </h3>
                             </div>
-                             <div className="flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain px-2 pb-4 pt-2 sm:gap-2 md:pb-6">
-                                {selectedTrainData.coaches.map((coach: any, index: number) => {
+                             <div className="rv-detail-formation-track flex min-w-0 gap-1 overflow-x-auto overscroll-x-contain px-2 pb-4 pt-2 sm:gap-2 md:pb-6">
+                                {selectedTrainData.coaches.map((coach, index: number) => {
                                     const isUnitCoupler = index === 2 || index === 5;
                                     const isLast = index === 8;
 
                                     return (
                                         <div className="flex shrink-0 items-center" key={coach.id}>
-                                             <button
-                                                 onClick={() => setSelectedCoachId(coach.id)}
-                                                 className={`
-                                                      flex h-16 min-w-[56px] flex-col items-center justify-center gap-1 rounded-lg border-2 transition-all relative xs:h-20 sm:h-20 sm:min-w-[68px] md:h-24 md:min-w-[80px] md:gap-2
-                                                     ${selectedCoachId === coach.id 
-                                                         ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 shadow-lg scale-105 z-10' 
-                                                         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-700 hover:shadow'}
-                                                 `}
-                                             >
+                                              <button
+                                                  onClick={() => setSelectedCoachId(coach.id)}
+                                                  data-selected={selectedCoachId === coach.id}
+                                                  className={`rv-detail-coach-chip rv-detail-coach-${coach.status} ${selectedCoachId === coach.id ? 'is-selected' : ''}`}
+                                              >
                                                  <span className={`text-xs sm:text-sm md:text-lg font-bold ${selectedCoachId === coach.id ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-300'} truncate`}>{coach.id}</span>
                                                 <StatusIndicator status={coach.status} />
                                             </button>
@@ -141,21 +149,21 @@ export const TrainDetail = (props: any) => {
                             </div>
                         </section>
 
-                          <section id="coach-detail-section" className="flex min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-4 lg:p-8">
+                          <section id="coach-detail-section" className="rv-coach-panel flex min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-4 lg:p-8">
                               <div className="mb-5 flex min-w-0 flex-col gap-4 xl:mb-8 xl:flex-row xl:items-start xl:justify-between">
-                                  <div className="flex min-w-0 flex-col gap-3">
-                                      <div className="min-w-0">
-                                           <h2 className="text-base font-bold text-slate-800 dark:text-slate-200 sm:text-lg md:text-xl">Coach {selectedCoachId} - Wheel Arrangement</h2>
-                                          <p className="text-xs text-slate-400 dark:text-slate-500 sm:text-sm">{modelComparisonMode ? 'Daily average prediction by model' : wheelViewMode === 'compact' ? 'Select a wheel to view detailed wear analysis' : 'All wheel wear trends'}</p>
-                                      </div>
-                                       <Tabs value={wheelViewMode} onValueChange={(value) => setWheelViewMode(value as 'compact' | 'detail')}>
-                                           <TabsList>
-                                               <TabsTrigger value="compact">Compact</TabsTrigger>
-                                               <TabsTrigger value="detail">Detail</TabsTrigger>
-                                           </TabsList>
-                                       </Tabs>
-                                         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                                            <label className="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-xs font-medium text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200 sm:px-3">
+                                  <div className="rv-coach-tools flex min-w-0 flex-col gap-3">
+                                       <div className="min-w-0">
+                                            <h2 className="rv-coach-panel-title text-base font-bold text-slate-800 dark:text-slate-200 sm:text-lg md:text-xl">Coach {selectedCoachId} — Wheel arrangement</h2>
+                                           <p className="text-xs text-slate-400 dark:text-slate-500 sm:text-sm">{modelComparisonMode ? 'Daily average prediction by model' : wheelViewMode === 'compact' ? 'Select a wheel to view detailed wear analysis' : 'All wheel wear trends'}</p>
+                                       </div>
+                                          <div className="rv-coach-control-row flex items-center gap-2 sm:gap-3">
+                                              <Tabs className="rv-coach-view-toggle shrink-0" value={wheelViewMode} onValueChange={(value) => setWheelViewMode(value as 'compact' | 'detail')}>
+                                                  <TabsList>
+                                                      <TabsTrigger value="compact">Compact</TabsTrigger>
+                                                      <TabsTrigger value="detail">Detail</TabsTrigger>
+                                                  </TabsList>
+                                              </Tabs>
+                                             <label className="flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1.5 text-xs font-medium text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200 sm:px-3">
                                                 <input
                                                     type="checkbox"
                                                     checked={modelComparisonMode}
@@ -272,6 +280,13 @@ export const TrainDetail = (props: any) => {
 
                               </div>
 
+                              <div className="rv-coach-metrics" aria-label={`Summary for coach ${selectedCoachId}`}>
+                                  <div className="rv-coach-metric"><span>UNIT CONDITION</span><strong className={`rv-metric-${selectedCoachData?.status ?? 'healthy'}`}>{selectedCoachData?.status === 'critical' ? 'CRITICAL' : selectedCoachData?.status === 'warning' ? 'WATCH' : 'NORMAL'}</strong></div>
+                                  <div className="rv-coach-metric"><span>WHEEL POSITIONS</span><strong>{selectedCoachData?.wheels.length ?? 0}<small> / 8</small></strong></div>
+                                  <div className="rv-coach-metric"><span>FLAGGED WHEELS</span><strong className={flaggedWheelCount > 0 ? 'rv-metric-warning' : ''}>{String(flaggedWheelCount).padStart(2, '0')}<small>{criticalWheelCount > 0 ? ` · ${criticalWheelCount} CRITICAL` : ''}</small></strong></div>
+                                  <div className="rv-coach-metric"><span>PEAK WEAR</span><strong>{selectedCoachData?.maxWear?.toFixed(2) ?? '—'}<small> MM</small></strong></div>
+                              </div>
+
                               {wheelViewMode === 'compact' ? (
                                    <div className="relative mx-auto w-full max-w-4xl pl-8 sm:pl-12">
                                       <div className="absolute top-1/2 left-0 w-full h-20 md:h-32 -translate-y-1/2 flex flex-col justify-between pointer-events-none">
@@ -281,8 +296,8 @@ export const TrainDetail = (props: any) => {
 
                                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 xs:gap-3 sm:gap-4 md:gap-8 relative z-0">
                                           {[0, 1, 2, 3].map(idx => {
-                                              const upWheel = wheelsUp.find((w: any) => w.position === `${idx+1}U`);
-                                              const downWheel = wheelsDown.find((w: any) => w.position === `${idx+1}D`);
+                                              const upWheel = wheelsUp.find(wheel => wheel.position === `${idx+1}U`);
+                                              const downWheel = wheelsDown.find(wheel => wheel.position === `${idx+1}D`);
 
                                               return (
                                                   <div key={idx} className="flex flex-col gap-8 xs:gap-10 sm:gap-12 md:gap-24 items-center">
@@ -298,7 +313,7 @@ export const TrainDetail = (props: any) => {
                                   </div>
                              ) : (
                                    <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 p-1 min-h-0 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                                     {selectedCoachData?.wheels.sort((a: any, b: any) => {
+                                     {selectedCoachData?.wheels.sort((a, b) => {
                                          const aIsU = a.position.includes('U');
                                          const bIsU = b.position.includes('U');
                                          if (aIsU && !bIsU) return -1;
@@ -306,7 +321,7 @@ export const TrainDetail = (props: any) => {
                                          const aNum = parseInt(a.position);
                                          const bNum = parseInt(b.position);
                                          return aNum - bNum;
-                                     }).map((wheel: any) => (
+                                      }).map(wheel => (
                                               <div key={wheel.id} className="flex h-full min-h-[220px] min-w-0 flex-col rounded-lg border border-slate-200 bg-slate-50 px-1 py-3 dark:border-slate-700 dark:bg-slate-800 sm:min-h-[240px] md:p-4">
                                               <div className="flex items-center justify-center gap-1 md:gap-2 mb-2">
                                                   <div className="text-xs md:text-sm font-bold">{wheel.position}</div>
@@ -366,7 +381,7 @@ export const TrainDetail = (props: any) => {
                                                                     <Line
                                                                         key={modelName}
                                                                         type="monotone"
-                                                                        dataKey={(entry: any) => entry.modelMeans?.[modelName]}
+                                                                         dataKey={(entry: WheelTrendPoint) => entry.modelMeans?.[modelName]}
                                                                         stroke={getModelColor(modelName)}
                                                                         strokeWidth={1.5}
                                                                         dot={false}
@@ -419,7 +434,7 @@ export const TrainDetail = (props: any) => {
                                                                      yAxisId="std"
                                                                      name="Std Dev"
                                                                  >
-                                                                     {wheelTrends[wheel.id].map((entry: any, index: number) => (
+                                                                      {wheelTrends[wheel.id].map((entry, index) => (
                                                                          <Cell key={`cell-${index}`} fill={getStdColor(entry.valStd)} />
                                                                      ))}
                                                                  </Bar>}
@@ -539,7 +554,7 @@ export const TrainDetail = (props: any) => {
                                                          <Line
                                                              key={modelName}
                                                              type="monotone"
-                                                             dataKey={(entry: any) => entry.modelMeans?.[modelName]}
+                                                              dataKey={(entry: WheelTrendPoint) => entry.modelMeans?.[modelName]}
                                                              stroke={getModelColor(modelName)}
                                                              strokeWidth={2}
                                                              dot={false}
@@ -599,7 +614,7 @@ export const TrainDetail = (props: any) => {
                                                         yAxisId="std"
                                                         name="Std Dev"
                                                     >
-                                                        {wheelTrends[selectedWheel.id].map((entry: any, index: number) => (
+                                                         {wheelTrends[selectedWheel.id].map((entry, index) => (
                                                             <Cell key={`cell-${index}`} fill={getStdColor(entry.valStd)} />
                                                         ))}
                                                     </Bar>}
